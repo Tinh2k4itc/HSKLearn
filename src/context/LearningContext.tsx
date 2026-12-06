@@ -1,4 +1,12 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { User } from '@supabase/supabase-js';
+import {
+  fetchCloudLearningState,
+  logPronunciationAttemptCloud,
+  mergeLearningStates,
+  pushFullCloudState,
+  supabase,
+} from '../lib/supabase';
 
 export type SrsRating = 0 | 1 | 2 | 3; // 0: Quên, 1: Khó, 2: Nhớ, 3: Dễ
 
@@ -21,8 +29,8 @@ export interface GrammarProgress {
 
 export interface LessonProgress {
   lessonId: number;
-  completedSteps: string[]; // 'overview' | 'vocab' | 'dialogue' | 'grammar' | 'practice'
-  bestQuizScore: number;    // 0..100
+  completedSteps: string[];
+  bestQuizScore: number;
   completed: boolean;
   lastVisitedAt?: number;
 }
@@ -38,6 +46,8 @@ export interface LearningState {
   showToneColors: boolean;
   dailyGoalWords: number;
 }
+
+export type CloudSyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
 const STORAGE_KEY = 'new_hsk1_studio_progress_v1';
 
@@ -78,7 +88,6 @@ function computeNextSrs(prev: WordProgress | undefined, wordId: string, rating: 
   let { easeFactor, intervalDays, repetitions } = base;
 
   if (rating === 0) {
-    // Quên -> ôn lại sau 10 phút
     repetitions = 0;
     intervalDays = 0;
     easeFactor = Math.max(1.3, easeFactor - 0.2);
@@ -94,18 +103,15 @@ function computeNextSrs(prev: WordProgress | undefined, wordId: string, rating: 
   }
 
   if (rating === 1) {
-    // Khó -> 1 ngày
     repetitions = Math.max(1, repetitions);
     intervalDays = intervalDays <= 1 ? 1 : Math.round(intervalDays * 1.2);
     easeFactor = Math.max(1.3, easeFactor - 0.15);
   } else if (rating === 2) {
-    // Nhớ chuẩn SM-2
     repetitions += 1;
     if (repetitions === 1) intervalDays = 1;
     else if (repetitions === 2) intervalDays = 3;
     else intervalDays = Math.round(intervalDays * easeFactor);
   } else {
-    // Dễ
     repetitions += 1;
     if (repetitions === 1) intervalDays = 4;
     else if (repetitions === 2) intervalDays = 7;
@@ -129,12 +135,23 @@ function computeNextSrs(prev: WordProgress | undefined, wordId: string, rating: 
 
 interface LearningContextValue {
   state: LearningState;
+  user: User | null;
+  cloudStatus: CloudSyncStatus;
+  lastCloudSyncAt: number | null;
+  syncNowWithCloud: () => Promise<void>;
+  signOutCloud: () => Promise<void>;
   reviewWord: (wordId: string, rating: SrsRating) => void;
   toggleWordMasteredQuick: (wordId: string) => void;
   toggleWordBookmark: (wordId: string) => void;
   toggleGrammarState: (grammarId: string, field: 'understood' | 'canUse') => void;
   markLessonStepDone: (lessonId: number, step: string) => void;
   recordLessonQuizScore: (lessonId: number, scorePercent: number) => void;
+  recordPronunciationScore: (params: {
+    lessonId: number;
+    targetHanzi: string;
+    recognizedHanzi: string;
+    accuracyScore: number;
+  }) => void;
   toggleToneColors: () => void;
   exportProgressJson: () => string;
   importProgressJson: (raw: string) => boolean;
@@ -161,15 +178,123 @@ export const LearningProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   });
 
+  const [user, setUser] = useState<User | null>(null);
+  const [cloudStatus, setCloudStatus] = useState<CloudSyncStatus>('idle');
+  const [lastCloudSyncAt, setLastCloudSyncAt] = useState<number | null>(null);
+
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const initialHydratedUserRef = useRef<string | null>(null);
+  const debounceTimerRef = useRef<number | null>(null);
+
+  // Persist locally
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
-      // Ignore storage quota errors
+      // Ignore quota errors
     }
   }, [state]);
 
-  const touchActivity = (prev: LearningState, addedXp: number): Pick<LearningState, 'xp' | 'streakDays' | 'lastStudyDate'> => {
+  // Hydrate & merge when user signs in
+  const hydrateAndMergeForUser = async (activeUser: User) => {
+    setCloudStatus('syncing');
+    try {
+      const cloudData = await fetchCloudLearningState(activeUser.id);
+      const merged = cloudData
+        ? mergeLearningStates(stateRef.current, cloudData)
+        : stateRef.current;
+
+      setState(merged);
+      stateRef.current = merged;
+
+      const ok = await pushFullCloudState(
+        activeUser.id,
+        activeUser.email,
+        activeUser.user_metadata?.display_name,
+        merged
+      );
+      setCloudStatus(ok ? 'synced' : 'error');
+      if (ok) setLastCloudSyncAt(Date.now());
+    } catch {
+      setCloudStatus('error');
+    }
+  };
+
+  // Subscribe to Supabase Auth session
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      const u = data.session?.user ?? null;
+      setUser(u);
+      if (u && initialHydratedUserRef.current !== u.id) {
+        initialHydratedUserRef.current = u.id;
+        hydrateAndMergeForUser(u);
+      }
+    });
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      const u = session?.user ?? null;
+      setUser(u);
+      if (u && initialHydratedUserRef.current !== u.id) {
+        initialHydratedUserRef.current = u.id;
+        hydrateAndMergeForUser(u);
+      } else if (!u) {
+        initialHydratedUserRef.current = null;
+        setCloudStatus('idle');
+      }
+    });
+
+    return () => {
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+
+  // Debounced auto-push to Supabase whenever state updates while signed in
+  useEffect(() => {
+    if (!user || initialHydratedUserRef.current !== user.id) return;
+
+    if (debounceTimerRef.current) {
+      window.clearTimeout(debounceTimerRef.current);
+    }
+
+    debounceTimerRef.current = window.setTimeout(async () => {
+      setCloudStatus('syncing');
+      try {
+        const ok = await pushFullCloudState(
+          user.id,
+          user.email,
+          user.user_metadata?.display_name,
+          stateRef.current
+        );
+        setCloudStatus(ok ? 'synced' : 'error');
+        if (ok) setLastCloudSyncAt(Date.now());
+      } catch {
+        setCloudStatus('error');
+      }
+    }, 1200);
+
+    return () => {
+      if (debounceTimerRef.current) {
+        window.clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, [state, user]);
+
+  const syncNowWithCloud = async () => {
+    if (!user) return;
+    await hydrateAndMergeForUser(user);
+  };
+
+  const signOutCloud = async () => {
+    await supabase.auth.signOut();
+    setUser(null);
+    setCloudStatus('idle');
+  };
+
+  const touchActivity = (
+    prev: LearningState,
+    addedXp: number
+  ): Pick<LearningState, 'xp' | 'streakDays' | 'lastStudyDate'> => {
     const today = getTodayKey();
     let streak = prev.streakDays || 1;
     if (prev.lastStudyDate !== today) {
@@ -266,8 +391,12 @@ export const LearningProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const updated: GrammarProgress = {
         ...cur,
         [field]: nextVal,
-        // If marking canUse true, automatically mark understood true
-        understood: field === 'canUse' && nextVal ? true : field === 'understood' && !nextVal ? false : cur.understood,
+        understood:
+          field === 'canUse' && nextVal
+            ? true
+            : field === 'understood' && !nextVal
+            ? false
+            : cur.understood,
         canUse: field === 'understood' && !nextVal ? false : field === 'canUse' ? nextVal : cur.canUse,
       };
       return {
@@ -338,6 +467,26 @@ export const LearningProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     });
   };
 
+  const recordPronunciationScore = (params: {
+    lessonId: number;
+    targetHanzi: string;
+    recognizedHanzi: string;
+    accuracyScore: number;
+  }) => {
+    const bonusXp = params.accuracyScore >= 85 ? 10 : params.accuracyScore >= 60 ? 5 : 2;
+    setState((prev) => ({
+      ...prev,
+      ...touchActivity(prev, bonusXp),
+    }));
+
+    if (user) {
+      logPronunciationAttemptCloud({
+        userId: user.id,
+        ...params,
+      }).catch(() => {});
+    }
+  };
+
   const toggleToneColors = () => {
     setState((prev) => ({ ...prev, showToneColors: !prev.showToneColors }));
   };
@@ -368,18 +517,24 @@ export const LearningProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const value = useMemo<LearningContextValue>(
     () => ({
       state,
+      user,
+      cloudStatus,
+      lastCloudSyncAt,
+      syncNowWithCloud,
+      signOutCloud,
       reviewWord,
       toggleWordMasteredQuick,
       toggleWordBookmark,
       toggleGrammarState,
       markLessonStepDone,
       recordLessonQuizScore,
+      recordPronunciationScore,
       toggleToneColors,
       exportProgressJson,
       importProgressJson,
       resetProgress,
     }),
-    [state]
+    [state, user, cloudStatus, lastCloudSyncAt]
   );
 
   return <LearningContext.Provider value={value}>{children}</LearningContext.Provider>;

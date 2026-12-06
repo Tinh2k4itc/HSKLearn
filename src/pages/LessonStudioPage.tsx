@@ -13,6 +13,7 @@ import {
   GraduationCap,
   Layers,
   MessageSquare,
+  Mic,
   Pencil,
   Play,
   Sparkles,
@@ -28,6 +29,7 @@ import { useLearning } from '../context/LearningContext';
 import { TonePinyin } from '../components/TonePinyin';
 import { MizigeCanvasModal } from '../components/MizigeCanvasModal';
 import { ExerciseRunner } from '../components/ExerciseRunner';
+import { PronunciationCoach } from '../components/PronunciationCoach';
 import { speakChinese, speakDialogueSequence, stopChineseSpeech } from '../utils/speech';
 
 type StudioStep = 'overview' | 'vocab' | 'dialogue' | 'grammar' | 'practice';
@@ -62,6 +64,7 @@ export const LessonStudioPage: React.FC = () => {
   const [dialogueRate, setDialogueRate] = useState<0.9 | 0.68>(0.9);
   const [roleplaySpeaker, setRoleplaySpeaker] = useState<string>('none');
   const [revealedLines, setRevealedLines] = useState<Record<number, boolean>>({});
+  const [micOpenLines, setMicOpenLines] = useState<Record<number, boolean>>({});
   const [speakingLineIdx, setSpeakingLineIdx] = useState<number | null>(null);
   const stopSequenceRef = useRef<(() => void) | null>(null);
 
@@ -432,6 +435,13 @@ export const LessonStudioPage: React.FC = () => {
                           {lesson.warmup.contentVi}
                         </div>
                       )}
+                      <div style={{ marginTop: '14px' }}>
+                        <PronunciationCoach
+                          targetHanzi={lesson.warmup.contentZh}
+                          targetPinyin={lesson.warmup.contentPinyin}
+                          lessonId={lesson.id}
+                        />
+                      </div>
                     </div>
                   )}
 
@@ -986,22 +996,29 @@ export const LessonStudioPage: React.FC = () => {
                         </div>
 
                         {isMasked ? (
-                          <div
-                            onClick={() => setRevealedLines((prev) => ({ ...prev, [lIdx]: true }))}
-                            style={{
-                              padding: '10px 14px',
-                              borderRadius: '8px',
-                              border: '1.5px dashed var(--cinnabar)',
-                              background: 'var(--cinnabar-soft)',
-                              cursor: 'pointer',
-                            }}
-                          >
-                            <div style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--cinnabar)' }}>
-                              🎤 Hãy nhìn nghĩa tiếng Việt bên dưới và tự nói bằng tiếng Trung (Nhấn để mở đáp án):
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                            <div
+                              onClick={() => setRevealedLines((prev) => ({ ...prev, [lIdx]: true }))}
+                              style={{
+                                padding: '10px 14px',
+                                borderRadius: '8px',
+                                border: '1.5px dashed var(--cinnabar)',
+                                background: 'var(--cinnabar-soft)',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <div style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--cinnabar)' }}>
+                                🎤 Hãy nhìn nghĩa tiếng Việt bên dưới và đọc to tiếng Trung qua Micro (Nhấn vào đây nếu muốn mở chữ Hán):
+                              </div>
+                              <div style={{ fontSize: '14.5px', color: 'var(--text-ink)', marginTop: '4px', fontWeight: 500 }}>
+                                “{line.meaningVi}”
+                              </div>
                             </div>
-                            <div style={{ fontSize: '14.5px', color: 'var(--text-ink)', marginTop: '4px', fontWeight: 500 }}>
-                              “{line.meaningVi}”
-                            </div>
+                            <PronunciationCoach
+                              targetHanzi={line.hanzi}
+                              lessonId={lesson.id}
+                              compact
+                            />
                           </div>
                         ) : (
                           <>
@@ -1018,23 +1035,44 @@ export const LessonStudioPage: React.FC = () => {
                                 {line.meaningVi}
                               </div>
                             )}
+                            {(micOpenLines[lIdx] || roleplaySpeaker === line.speakerId) && (
+                              <div style={{ marginTop: '10px' }} onClick={(e) => e.stopPropagation()}>
+                                <PronunciationCoach
+                                  targetHanzi={line.hanzi}
+                                  targetPinyin={line.pinyin}
+                                  lessonId={lesson.id}
+                                  compact
+                                />
+                              </div>
+                            )}
                           </>
                         )}
                       </div>
 
-                      <button
-                        className="btn btn-outline btn-sm"
-                        onClick={() => {
-                          setSpeakingLineIdx(lIdx);
-                          speakChinese(line.hanzi, {
-                            rate: dialogueRate,
-                            onEnd: () => setSpeakingLineIdx(null),
-                          });
-                        }}
-                        title="Nghe câu thoại này"
-                      >
-                        <Volume2 size={15} />
-                      </button>
+                      <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
+                        <button
+                          className={`btn btn-sm ${micOpenLines[lIdx] ? 'btn-jade' : 'btn-outline'}`}
+                          onClick={() =>
+                            setMicOpenLines((prev) => ({ ...prev, [lIdx]: !prev[lIdx] }))
+                          }
+                          title="Chấm điểm phát âm câu thoại này bằng Micro"
+                        >
+                          <Mic size={14} />
+                        </button>
+                        <button
+                          className="btn btn-outline btn-sm"
+                          onClick={() => {
+                            setSpeakingLineIdx(lIdx);
+                            speakChinese(line.hanzi, {
+                              rate: dialogueRate,
+                              onEnd: () => setSpeakingLineIdx(null),
+                            });
+                          }}
+                          title="Nghe câu thoại này"
+                        >
+                          <Volume2 size={15} />
+                        </button>
+                      </div>
                     </div>
                   );
                 })}

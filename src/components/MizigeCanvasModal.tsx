@@ -14,6 +14,7 @@ import { VocabItem } from '../types/curriculum';
 import { POS_LABELS } from '../data/foundationData';
 import { speakChinese } from '../utils/speech';
 import { TonePinyin } from './TonePinyin';
+import { PronunciationCoach } from './PronunciationCoach';
 import { useLearning } from '../context/LearningContext';
 
 interface MizigeCanvasModalProps {
@@ -415,6 +416,15 @@ export const MizigeCanvasModal: React.FC<MizigeCanvasModalProps> = ({ word, onCl
                 >
                   <Volume2 size={14} /> Nghe chậm (0.65x)
                 </button>
+              </div>
+
+              <div style={{ marginTop: '12px' }}>
+                <PronunciationCoach
+                  targetHanzi={word.hanzi}
+                  targetPinyin={word.pinyin}
+                  lessonId={word.lessonId}
+                  compact
+                />
               </div>
             </div>
 

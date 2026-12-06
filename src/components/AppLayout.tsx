@@ -3,6 +3,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import {
   Award,
   BookOpen,
+  Cloud,
   Compass,
   Database,
   Download,
@@ -17,11 +18,20 @@ import {
 } from 'lucide-react';
 import { useLearning } from '../context/LearningContext';
 import { ALL_VOCABULARY } from '../data/curriculumIndex';
+import { AuthModal } from './AuthModal';
 
 export const AppLayout: React.FC = () => {
-  const { state, toggleToneColors, exportProgressJson, importProgressJson, resetProgress } =
-    useLearning();
+  const {
+    state,
+    user,
+    cloudStatus,
+    toggleToneColors,
+    exportProgressJson,
+    importProgressJson,
+    resetProgress,
+  } = useLearning();
   const [showDataModal, setShowDataModal] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
   const [importText, setImportText] = useState('');
   const [importStatus, setImportStatus] = useState<string>('');
 
@@ -141,12 +151,33 @@ export const AppLayout: React.FC = () => {
             </div>
 
             <button
+              className="stat-pill"
+              onClick={() => setShowAuthModal(true)}
+              style={{
+                cursor: 'pointer',
+                borderColor: user ? 'var(--jade-border)' : 'var(--cinnabar-border)',
+                background: user ? 'var(--jade-soft)' : 'var(--bg-elevated)',
+                color: user ? 'var(--jade)' : 'var(--cinnabar)',
+              }}
+              title="Đăng nhập & đồng bộ tiến độ đám mây Supabase"
+            >
+              <Cloud size={14} />
+              <span>
+                {user
+                  ? cloudStatus === 'syncing'
+                    ? 'Đang đồng bộ...'
+                    : `${user.user_metadata?.display_name || user.email?.split('@')[0] || 'Cloud'} ✓`
+                  : 'Đăng nhập Cloud'}
+              </span>
+            </button>
+
+            <button
               className="btn btn-ghost btn-sm"
               onClick={() => {
                 setImportStatus('');
                 setShowDataModal(true);
               }}
-              title="Sao lưu & Khôi phục tiến độ"
+              title="Sao lưu & Khôi phục JSON"
             >
               <Database size={15} />
             </button>
@@ -265,6 +296,7 @@ export const AppLayout: React.FC = () => {
           </div>
         </div>
       )}
+      <AuthModal open={showAuthModal} onClose={() => setShowAuthModal(false)} />
     </div>
   );
 };

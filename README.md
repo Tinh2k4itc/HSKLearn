@@ -16,7 +16,13 @@ Website học tập và ôn luyện toàn diện được xây dựng bám sát 
 - **Trung tâm Ôn luyện SRS SM-2 & Thi thử (`/practice`)**: Flashcard lặp lại ngắt quãng SM-2 (hỗ trợ phím tắt `Space`, `1–4`, `R`), luyện nghe phản xạ âm – chữ, ghép câu ngữ pháp và thi thử bấm giờ 15 phút.
 - **Ngữ âm, Biến điệu & Bút thuận (`/foundation`)**: 4 thanh điệu + thanh nhẹ, 3 quy tắc biến điệu (`你好`, `不`, `一`), 7 quy tắc bút thuận, mẫu câu lớp học và hồ sơ 11 nhân vật xuyên suốt giáo trình.
 
+- **Đồng bộ Đám mây đa thiết bị (Supabase Auth & PostgreSQL 17)**: Đăng ký / Đăng nhập tài khoản học viên, tự động hợp nhất dữ liệu học offline trên trình duyệt với cơ sở dữ liệu đám mây Supabase được bảo vệ bằng Row Level Security (RLS).
+- **Chấm điểm Phát âm Tiếng Trung bằng Micro (`zh-CN` Speech Recognition)**: Tích hợp trực tiếp trong *Cùng đọc bài vè*, *Đóng vai Bài khoá* và *Thẻ từ vựng Mễ tự cách*, tô màu xanh/đỏ từng chữ Hán theo độ chính xác và lưu lịch sử luyện nói lên đám mây.
+
 ## Khởi chạy dự án
+
+1. Sao chép `.env.example` thành `.env` (hoặc cấu hình biến môi trường `VITE_SUPABASE_URL` và `VITE_SUPABASE_PUBLISHABLE_KEY`).
+2. Cài đặt và chạy:
 
 ```powershell
 npm install
