@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Production build & TypeScript cache
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# Local env & editor files
+.env
+.env.*
+!.env.example
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+
+# Raw textbook scan (63MB - data already extracted into src/data/)
+hsk1-data.pdf

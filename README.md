@@ -1,0 +1,26 @@
+# Tân Hán Ngữ HSK 1 (新HSK教程 1 · Chuẩn HSK 3.0) — Nền Tảng Ôn Luyện Từ Vựng & Ngữ Pháp Chuyên Sâu
+
+Website học tập và ôn luyện toàn diện được xây dựng bám sát 100% **Giáo trình New HSK 1 (新HSK教程 1 — Khung chuẩn HSK 3.0)** với 5 chặng, 15 bài học chuyên sâu.
+
+## Tính năng nổi bật
+
+- **Lộ trình 5 Chặng · 15 Bài học chi tiết (`/`)**: Thống kê tiến độ làm chủ từ vựng, ngữ pháp, chuỗi ngày học liên tiếp và nhắc lịch ôn tập ngắt quãng.
+- **Phòng học chuyên sâu 5 bước cho từng bài (`/lesson/:lessonId`)**:
+  1. **Mục tiêu & Khởi động**: Bài vè luyện thanh điệu (`跟读绕口令`), khởi động từ mới (`热身`) & hoạt động giao tiếp (`课堂活动`).
+  2. **Từ vựng Mễ tự cách (`米字格`)**: Hơn 310+ từ mới & danh từ riêng với phát âm `zh-CN` 2 tốc độ (`1.0x` / `0.65x`), mã màu 4 thanh điệu Pinyin, âm Hán-Việt, mẹo nhớ chiết tự, cụm từ ghép, **thứ tự nét viết động (`hanzi-writer`)** & **bảng tập viết chữ Hán trực tiếp**.
+  3. **Bài khoá Tình huống (45 hội thoại)**: Nghe trọn hội thoại tự động chuyển câu, bật/tắt Pinyin, bật/tắt dịch nghĩa, **chế độ Đóng vai (Roleplay Shadowing)** che lời nhân vật & ghi chú *Tiểu Ngữ giúp sức*.
+  4. **Lớp học của Tiểu Ngữ (~42 chủ điểm ngữ pháp)**: Công thức Khẳng định / Phủ định / Nghi vấn, giải thích sâu, lưu ý lỗi người Việt hay mắc, đánh dấu 2 mức *Đã hiểu (`理解`)* / *Đã biết dùng (`会用`)* và bài luyện nhanh tại chỗ.
+  5. **Bài tập Tổng hợp & Tổng kết chặng**: Điền từ, sắp xếp câu tiếng Trung, hoàn thành hội thoại, *Món quà của Tiểu Ngữ* & bảng tự đánh giá cuối mỗi cụm 3 bài.
+- **Kho Từ điển HSK 1 Toàn tập (`/vocabulary`)**: Tìm kiếm không dấu (`nihao`, `xuesheng`, Hán-Việt, nghĩa Việt), lọc theo bài, từ loại, sổ từ khó ⭐ và từ mở rộng `★`.
+- **Cẩm nang Ngữ pháp & Đối chiếu (`/grammar`)**: Tra cứu theo chuyên đề và bảng phân biệt 6 cặp ngữ pháp dễ nhầm nhất (`二/两`, `不/没`, `会/能/可以`, `了1/了2`, trật tự Thời gian – Nơi chốn, `一点儿/有点儿`).
+- **Trung tâm Ôn luyện SRS SM-2 & Thi thử (`/practice`)**: Flashcard lặp lại ngắt quãng SM-2 (hỗ trợ phím tắt `Space`, `1–4`, `R`), luyện nghe phản xạ âm – chữ, ghép câu ngữ pháp và thi thử bấm giờ 15 phút.
+- **Ngữ âm, Biến điệu & Bút thuận (`/foundation`)**: 4 thanh điệu + thanh nhẹ, 3 quy tắc biến điệu (`你好`, `不`, `一`), 7 quy tắc bút thuận, mẫu câu lớp học và hồ sơ 11 nhân vật xuyên suốt giáo trình.
+
+## Khởi chạy dự án
+
+```powershell
+npm install
+npm run dev
+```
+
+Sau đó mở trình duyệt tại địa chỉ `http://localhost:5173`.
