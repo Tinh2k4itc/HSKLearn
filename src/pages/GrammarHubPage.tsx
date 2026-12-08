@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -18,6 +18,7 @@ import { useLearning } from '../context/LearningContext';
 import { TonePinyin } from '../components/TonePinyin';
 import { ExerciseRunner } from '../components/ExerciseRunner';
 import { speakChinese } from '../utils/speech';
+import { useGsapPageReveal } from '../utils/gsapSetup';
 
 const CATEGORY_LABELS: Record<GrammarCategory, string> = {
   'sentence-order': 'Trật tự câu & Các kiểu câu',
@@ -36,6 +37,9 @@ export const GrammarHubPage: React.FC = () => {
   const [categoryFilter, setCategoryFilter] = useState<GrammarCategory | 'all'>('all');
   const [lessonFilter, setLessonFilter] = useState<number | 'all'>('all');
   const [expandedId, setExpandedId] = useState<string | null>(ALL_GRAMMAR_POINTS[0]?.id ?? null);
+  const pageRef = useRef<HTMLDivElement | null>(null);
+
+  useGsapPageReveal(pageRef, [tab, categoryFilter, lessonFilter]);
 
   const filteredPoints = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -56,7 +60,7 @@ export const GrammarHubPage: React.FC = () => {
   const canUseCount = ALL_GRAMMAR_POINTS.filter((g) => state.grammar[g.id]?.canUse).length;
 
   return (
-    <div className="page-container">
+    <div ref={pageRef} className="page-container">
       {/* Header */}
       <div style={{ marginBottom: '22px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px', flexWrap: 'wrap' }}>

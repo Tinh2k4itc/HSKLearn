@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Volume2 } from 'lucide-react';
 import {
   CLASSROOM_PHRASES,
@@ -9,10 +9,14 @@ import {
 } from '../data/foundationData';
 import { TonePinyin } from '../components/TonePinyin';
 import { speakChinese } from '../utils/speech';
+import { useGsapPageReveal } from '../utils/gsapSetup';
 
 export const FoundationPage: React.FC = () => {
+  const pageRef = useRef<HTMLDivElement | null>(null);
+  useGsapPageReveal(pageRef, []);
+
   return (
-    <div className="page-container">
+    <div ref={pageRef} className="page-container">
       {/* Header */}
       <div style={{ marginBottom: '26px' }}>
         <span className="seal-stamp" style={{ marginBottom: '6px' }}>

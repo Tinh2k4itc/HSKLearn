@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -18,16 +18,19 @@ import { ALL_LESSONS } from '../data/curriculumIndex';
 import { useLearning } from '../context/LearningContext';
 import { TonePinyin } from '../components/TonePinyin';
 import { speakChinese } from '../utils/speech';
+import { useGsapPageReveal } from '../utils/gsapSetup';
 
 export const LandingPage: React.FC = () => {
   const { state } = useLearning();
+  const landingRef = useRef<HTMLDivElement | null>(null);
+  useGsapPageReveal(landingRef, []);
   const hasProgress =
     Object.keys(state.words).length > 0 || Object.keys(state.lessons).length > 0;
   const nextLesson =
     ALL_LESSONS.find((l) => !state.lessons[l.id]?.completed) ?? ALL_LESSONS[0];
 
   return (
-    <div>
+    <div ref={landingRef}>
       {/* HERO SECTION */}
       <section
         style={{
@@ -41,7 +44,7 @@ export const LandingPage: React.FC = () => {
       >
         <div className="landing-hero-grid">
           {/* Left Copy */}
-          <div>
+          <div data-gsap="hero">
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '16px' }}>
               <span className="seal-stamp seal-stamp-filled">HÁN NGỮ THƯ PHÒNG · HSK 3.0</span>
               <span style={{ fontSize: '13px', color: '#c8bfb2', fontWeight: 500 }}>
@@ -121,6 +124,7 @@ export const LandingPage: React.FC = () => {
 
           {/* Right Interactive Specimen Preview Card */}
           <div
+            data-gsap="hero"
             style={{
               background: '#faf7f2',
               color: 'var(--text-ink)',
@@ -226,6 +230,8 @@ export const LandingPage: React.FC = () => {
                 <div>
                   {/* Mini Tactile Book Cover */}
                   <div
+                    data-gsap="book-cover"
+                    className="book-3d-spine"
                     style={{
                       height: '154px',
                       borderRadius: '5px 12px 12px 5px',

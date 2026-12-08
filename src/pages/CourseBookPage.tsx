@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -19,11 +19,13 @@ import { getCourseBySlug } from '../data/coursesCatalog';
 import { useLearning } from '../context/LearningContext';
 import { TonePinyin } from '../components/TonePinyin';
 import { speakChinese } from '../utils/speech';
+import { useGsapPageReveal } from '../utils/gsapSetup';
 
 export const CourseBookPage: React.FC = () => {
   const { courseSlug } = useParams<{ courseSlug: string }>();
   const course = getCourseBySlug(courseSlug || 'new-hsk-1');
   const { state } = useLearning();
+  const pageRef = useRef<HTMLDivElement | null>(null);
 
   if (!course || course.status !== 'published' || !course.lessons || !course.units) {
     return <Navigate to="/dashboard" replace />;
@@ -39,6 +41,7 @@ export const CourseBookPage: React.FC = () => {
   }, [lessons, state.lessons]);
 
   const [openUnitId, setOpenUnitId] = useState<number | 'all'>(defaultActiveUnitId);
+  useGsapPageReveal(pageRef, [courseSlug]);
 
   const bookStats = useMemo(() => {
     const allWords = lessons.flatMap((l) => l.vocabulary);
@@ -66,7 +69,7 @@ export const CourseBookPage: React.FC = () => {
   }, [lessons, state]);
 
   return (
-    <div className="page-container">
+    <div ref={pageRef} className="page-container">
       {/* Top Breadcrumb */}
       <div style={{ marginBottom: '18px', display: 'flex', alignItems: 'center', gap: '10px' }}>
         <Link to="/dashboard" className="btn btn-outline btn-sm">
@@ -88,6 +91,8 @@ export const CourseBookPage: React.FC = () => {
       >
         {/* Visual 3D Textbook Cover */}
         <div
+          data-gsap="book-cover"
+          className="book-3d-spine"
           style={{
             height: '226px',
             borderRadius: '6px 14px 14px 6px',

@@ -16,6 +16,7 @@ import { speakChinese } from '../utils/speech';
 import { TonePinyin } from './TonePinyin';
 import { PronunciationCoach } from './PronunciationCoach';
 import { useLearning } from '../context/LearningContext';
+import { gsap, prefersReducedMotion, useGSAP } from '../utils/gsapSetup';
 
 interface MizigeCanvasModalProps {
   word: VocabItem | null;
@@ -38,6 +39,25 @@ export const MizigeCanvasModal: React.FC<MizigeCanvasModalProps> = ({ word, onCl
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDrawingRef = useRef(false);
+  const backdropRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+
+  useGSAP(
+    () => {
+      if (!word || prefersReducedMotion()) return;
+      if (backdropRef.current) {
+        gsap.fromTo(backdropRef.current, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.2, ease: 'power2.out' });
+      }
+      if (panelRef.current) {
+        gsap.fromTo(
+          panelRef.current,
+          { y: 20, scale: 0.94, autoAlpha: 0 },
+          { y: 0, scale: 1, autoAlpha: 1, duration: 0.34, ease: 'back.out(1.35)' }
+        );
+      }
+    },
+    { scope: backdropRef, dependencies: [word?.id] }
+  );
 
   useEffect(() => {
     setSelectedCharIdx(0);
@@ -159,8 +179,8 @@ export const MizigeCanvasModal: React.FC<MizigeCanvasModalProps> = ({ word, onCl
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
+    <div ref={backdropRef} className="modal-backdrop" onClick={onClose}>
+      <div ref={panelRef} className="modal-panel" onClick={(e) => e.stopPropagation()}>
         {/* Top Bar */}
         <div
           style={{

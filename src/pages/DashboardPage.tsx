@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -16,9 +16,12 @@ import {
 import { COURSES_CATALOG } from '../data/coursesCatalog';
 import { ALL_GRAMMAR_POINTS, ALL_LESSONS, ALL_VOCABULARY } from '../data/curriculumIndex';
 import { useLearning } from '../context/LearningContext';
+import { useGsapPageReveal } from '../utils/gsapSetup';
 
 export const DashboardPage: React.FC = () => {
   const { state, user } = useLearning();
+  const pageRef = useRef<HTMLDivElement | null>(null);
+  useGsapPageReveal(pageRef, []);
 
   const stats = useMemo(() => {
     const now = Date.now();
@@ -63,7 +66,7 @@ export const DashboardPage: React.FC = () => {
   const upcomingBooks = COURSES_CATALOG.filter((c) => c.status === 'coming-soon');
 
   return (
-    <div className="page-container">
+    <div ref={pageRef} className="page-container">
       {/* Greeting & Compact Summary Row */}
       <div
         style={{
@@ -242,6 +245,8 @@ export const DashboardPage: React.FC = () => {
           {/* Tactile Book Spine */}
           <Link
             to={`/courses/${activeBook.slug}`}
+            data-gsap="book-cover"
+            className="book-3d-spine"
             style={{
               height: '182px',
               borderRadius: '5px 12px 12px 5px',

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Bookmark,
@@ -18,6 +18,7 @@ import { TonePinyin } from '../components/TonePinyin';
 import { MizigeCanvasModal } from '../components/MizigeCanvasModal';
 import { VocabPracticeArena } from '../components/VocabPracticeArena';
 import { speakChinese } from '../utils/speech';
+import { useGsapPageReveal } from '../utils/gsapSetup';
 
 function normalizeSearch(s: string): string {
   return s
@@ -42,6 +43,9 @@ export const VocabularyVaultPage: React.FC = () => {
     'all' | 'new' | 'learning' | 'mastered' | 'bookmarked' | 'extra'
   >('all');
   const [inspectWord, setInspectWord] = useState<VocabItem | null>(null);
+  const pageRef = useRef<HTMLDivElement | null>(null);
+
+  useGsapPageReveal(pageRef, [viewMode, lessonFilter, posFilter, statusFilter]);
 
   useEffect(() => {
     if (modeParam === 'quiz' || modeParam === 'typing') {
@@ -99,7 +103,7 @@ export const VocabularyVaultPage: React.FC = () => {
   ).length;
 
   return (
-    <div className="page-container">
+    <div ref={pageRef} className="page-container">
       {/* Header */}
       <div
         style={{

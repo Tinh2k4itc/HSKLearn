@@ -34,6 +34,7 @@ import { ExerciseRunner } from '../components/ExerciseRunner';
 import { PronunciationCoach } from '../components/PronunciationCoach';
 import { VocabPracticeArena } from '../components/VocabPracticeArena';
 import { speakChinese, speakDialogueSequence, stopChineseSpeech } from '../utils/speech';
+import { useGsapPageReveal } from '../utils/gsapSetup';
 
 type StudioStep = 'overview' | 'vocab' | 'dialogue' | 'grammar' | 'practice';
 
@@ -71,6 +72,9 @@ export const LessonStudioPage: React.FC = () => {
   const [micOpenLines, setMicOpenLines] = useState<Record<number, boolean>>({});
   const [speakingLineIdx, setSpeakingLineIdx] = useState<number | null>(null);
   const stopSequenceRef = useRef<(() => void) | null>(null);
+  const workspaceRef = useRef<HTMLDivElement | null>(null);
+
+  useGsapPageReveal(workspaceRef, [lesson?.id, activeStep, dialogueIdx, vocabSubView]);
 
   useEffect(() => {
     setActiveStep('overview');
@@ -317,7 +321,7 @@ export const LessonStudioPage: React.FC = () => {
         </aside>
 
         {/* Right Studio Main Workspace */}
-        <div>
+        <div ref={workspaceRef}>
           {/* STEP 1: OVERVIEW & WARMUP */}
           {activeStep === 'overview' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>

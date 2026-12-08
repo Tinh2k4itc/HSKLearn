@@ -1,8 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Award,
-  Bookmark,
   CheckCircle2,
   Clock,
   Headphones,
@@ -15,13 +14,14 @@ import {
   Zap,
 } from 'lucide-react';
 import { ALL_LESSONS, ALL_VOCABULARY } from '../data/curriculumIndex';
-import { POS_LABELS } from '../data/foundationData';
 import { LessonExercise, VocabItem } from '../types/curriculum';
-import { SrsRating, useLearning } from '../context/LearningContext';
+import { useLearning } from '../context/LearningContext';
 import { TonePinyin } from '../components/TonePinyin';
 import { ExerciseRunner } from '../components/ExerciseRunner';
 import { VocabPracticeArena } from '../components/VocabPracticeArena';
+import { SrsFlashcardDeck } from '../components/SrsFlashcardDeck';
 import { speakChinese } from '../utils/speech';
+import { useGsapPageReveal } from '../utils/gsapSetup';
 
 type PracticeMode = 'srs' | 'vocab-quiz-typing' | 'listening' | 'sentence' | 'mock-exam';
 
@@ -38,15 +38,17 @@ export const PracticeHubPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const initialLessonParam = searchParams.get('lesson');
 
-  const { state, reviewWord, toggleWordBookmark } = useLearning();
+  const { state, reviewWord } = useLearning();
+  const pageRef = useRef<HTMLDivElement | null>(null);
   const [mode, setMode] = useState<PracticeMode>('srs');
+
+  useGsapPageReveal(pageRef, [mode]);
 
   // SRS Deck Controls
   const [deckSource, setDeckSource] = useState<'due' | 'bookmarked' | 'all' | number>(
     initialLessonParam ? Number(initialLessonParam) : 'due'
   );
-  const [cardIndex, setCardIndex] = useState(0);
-  const [flipped, setFlipped] = useState(false);
+  const [deckRefreshTick, setDeckRefreshTick] = useState(0);
   const [sessionReviewed, setSessionReviewed] = useState(0);
 
   // Listening Mode Controls
@@ -68,7 +70,7 @@ export const PracticeHubPage: React.FC = () => {
   const [examRunning, setExamRunning] = useState(false);
   const [examFinalPct, setExamFinalPct] = useState<number | null>(null);
 
-  // Build SRS Deck
+  // Build stable session SRS Deck (rebuilds when deckSource or explicit refresh changes, not mid-card flip)
   const srsDeck: VocabItem[] = useMemo(() => {
     const now = Date.now();
     if (typeof deckSource === 'number') {
@@ -83,45 +85,11 @@ export const PracticeHubPage: React.FC = () => {
         return p && p.nextReviewAt <= now;
       });
       if (due.length > 0) return due;
-      // Fallback if 0 due: offer 20 unlearned words from earliest lessons
       return ALL_VOCABULARY.filter((w) => !state.words[w.id]).slice(0, 20);
     }
     return ALL_VOCABULARY;
-  }, [deckSource, state.words]);
-
-  const activeCard = srsDeck[cardIndex % Math.max(1, srsDeck.length)] ?? null;
-
-  useEffect(() => {
-    setCardIndex(0);
-    setFlipped(false);
-  }, [deckSource]);
-
-  // Keyboard shortcuts for Flashcards
-  useEffect(() => {
-    if (mode !== 'srs' || !activeCard) return;
-    const handler = (e: KeyboardEvent) => {
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName)) return;
-      if (e.code === 'Space') {
-        e.preventDefault();
-        setFlipped((f) => !f);
-      } else if (e.key.toLowerCase() === 'r') {
-        speakChinese(activeCard.hanzi);
-      } else if (flipped && ['1', '2', '3', '4'].includes(e.key)) {
-        const map: Record<string, SrsRating> = { '1': 0, '2': 1, '3': 2, '4': 3 };
-        handleRateCard(map[e.key]);
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [mode, activeCard, flipped]);
-
-  const handleRateCard = (rating: SrsRating) => {
-    if (!activeCard) return;
-    reviewWord(activeCard.id, rating);
-    setSessionReviewed((c) => c + 1);
-    setFlipped(false);
-    setCardIndex((i) => i + 1);
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deckSource, deckRefreshTick]);
 
   // Listening Question Generator
   const listeningQuestion = useMemo(() => {
@@ -177,7 +145,7 @@ export const PracticeHubPage: React.FC = () => {
   };
 
   return (
-    <div className="page-container">
+    <div ref={pageRef} className="page-container">
       {/* Header */}
       <div style={{ marginBottom: '22px' }}>
         <span className="seal-stamp" style={{ marginBottom: '6px' }}>
@@ -327,179 +295,27 @@ export const PracticeHubPage: React.FC = () => {
               </select>
             </div>
 
-            <div style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: 600 }}>
-              Thẻ trong bộ: <strong>{srsDeck.length}</strong> · Đã ôn phiên này:{' '}
-              <strong style={{ color: 'var(--jade)' }}>{sessionReviewed}</strong>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <span style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                Thẻ trong bộ: <strong>{srsDeck.length}</strong> · Đã ôn phiên này:{' '}
+                <strong style={{ color: 'var(--jade)' }}>{sessionReviewed}</strong>
+              </span>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => setDeckRefreshTick((t) => t + 1)}
+                title="Làm mới bộ thẻ"
+              >
+                <RotateCcw size={13} />
+              </button>
             </div>
           </div>
 
-          {!activeCard ? (
-            <div className="editorial-card" style={{ padding: '40px', textAlign: 'center' }}>
-              <p style={{ fontSize: '16px', fontWeight: 600 }}>
-                Bộ thẻ này hiện chưa có từ nào (ví dụ: bạn chưa lưu từ khó nào vào sổ ⭐).
-              </p>
-              <button className="btn btn-primary" onClick={() => setDeckSource('all')}>
-                Chuyển sang ôn Toàn bộ từ vựng
-              </button>
-            </div>
-          ) : (
-            <div className="flashcard-scene">
-              <div
-                className="flashcard-card"
-                onClick={() => setFlipped((f) => !f)}
-              >
-                {/* Card Top Row */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                    <span className="seal-stamp">Bài {String(activeCard.lessonId).padStart(2, '0')}</span>
-                    <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>
-                      {activeCard.pos} · {POS_LABELS[activeCard.pos]?.vi}
-                    </span>
-                  </div>
-
-                  <div style={{ display: 'flex', gap: '6px' }} onClick={(e) => e.stopPropagation()}>
-                    <button
-                      className="btn btn-outline btn-sm"
-                      onClick={() => speakChinese(activeCard.hanzi)}
-                      title="Phím tắt: R"
-                    >
-                      <Volume2 size={14} /> Nghe (R)
-                    </button>
-                    <button
-                      className={`btn btn-sm ${state.words[activeCard.id]?.bookmarked ? 'btn-primary' : 'btn-outline'}`}
-                      onClick={() => toggleWordBookmark(activeCard.id)}
-                    >
-                      <Bookmark size={14} />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Card Center */}
-                {!flipped ? (
-                  <div style={{ textAlign: 'center', padding: '36px 0' }}>
-                    <div
-                      className="mizige-box hanzi-serif"
-                      style={{
-                        minWidth: activeCard.hanzi.length > 2 ? '160px' : '116px',
-                        height: '116px',
-                        padding: '0 22px',
-                        fontSize: activeCard.hanzi.length > 3 ? '36px' : '54px',
-                        marginBottom: '18px',
-                      }}
-                    >
-                      {activeCard.hanzi}
-                    </div>
-                    <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-                      Nhấn vào thẻ hoặc bấm phím <code>Space</code> để lật xem đáp án
-                    </div>
-                  </div>
-                ) : (
-                  <div style={{ padding: '18px 0' }}>
-                    <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-                      <div className="hanzi-serif" style={{ fontSize: '42px', lineHeight: 1.15 }}>
-                        {activeCard.hanzi}
-                      </div>
-                      <div style={{ marginTop: '4px' }}>
-                        <TonePinyin pinyin={activeCard.pinyin} tones={activeCard.tones} size={20} />
-                      </div>
-                      {activeCard.hanViet && (
-                        <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--cinnabar)', marginTop: '4px' }}>
-                          HÁN VIỆT: {activeCard.hanViet}
-                        </div>
-                      )}
-                      <div style={{ fontSize: '21px', fontWeight: 700, marginTop: '8px' }}>
-                        {activeCard.meaningVi}
-                      </div>
-                    </div>
-
-                    {activeCard.memoryTipVi && (
-                      <div
-                        style={{
-                          padding: '10px 14px',
-                          borderRadius: '8px',
-                          background: 'var(--amber-soft)',
-                          fontSize: '13px',
-                          marginBottom: '10px',
-                        }}
-                      >
-                        <strong>Mẹo nhớ:</strong> {activeCard.memoryTipVi}
-                      </div>
-                    )}
-
-                    <div
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        speakChinese(activeCard.example.hanzi);
-                      }}
-                      style={{
-                        padding: '10px 14px',
-                        borderRadius: '8px',
-                        background: 'var(--bg-paper)',
-                        border: '1px solid var(--border-light)',
-                        fontSize: '13.5px',
-                      }}
-                    >
-                      <div className="hanzi-sans" style={{ fontWeight: 600, fontSize: '16px' }}>
-                        {activeCard.example.hanzi}
-                      </div>
-                      <TonePinyin pinyin={activeCard.example.pinyin} size={12.5} />
-                      <div style={{ color: 'var(--text-secondary)' }}>{activeCard.example.meaningVi}</div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Card Bottom */}
-                <div style={{ fontSize: '12px', color: 'var(--text-muted)', textAlign: 'center' }}>
-                  Thẻ {(cardIndex % srsDeck.length) + 1} / {srsDeck.length}
-                </div>
-              </div>
-
-              {/* SM-2 Rating Buttons */}
-              {flipped && (
-                <div
-                  style={{
-                    marginTop: '18px',
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(4, 1fr)',
-                    gap: '10px',
-                  }}
-                >
-                  <button
-                    className="btn btn-outline"
-                    style={{ borderColor: 'var(--cinnabar)', color: 'var(--cinnabar)', flexDirection: 'column', padding: '10px' }}
-                    onClick={() => handleRateCard(0)}
-                  >
-                    <span>1 · Quên</span>
-                    <span style={{ fontSize: '11px', opacity: 0.8 }}>Ôn lại 10p</span>
-                  </button>
-                  <button
-                    className="btn btn-outline"
-                    style={{ borderColor: 'var(--amber)', color: 'var(--amber)', flexDirection: 'column', padding: '10px' }}
-                    onClick={() => handleRateCard(1)}
-                  >
-                    <span>2 · Hơi khó</span>
-                    <span style={{ fontSize: '11px', opacity: 0.8 }}>Ôn sau 1 ngày</span>
-                  </button>
-                  <button
-                    className="btn btn-jade"
-                    style={{ flexDirection: 'column', padding: '10px' }}
-                    onClick={() => handleRateCard(2)}
-                  >
-                    <span>3 · Nhớ tốt</span>
-                    <span style={{ fontSize: '11px', opacity: 0.85 }}>Chuẩn SM-2</span>
-                  </button>
-                  <button
-                    className="btn btn-primary"
-                    style={{ flexDirection: 'column', padding: '10px' }}
-                    onClick={() => handleRateCard(3)}
-                  >
-                    <span>4 · Rất dễ</span>
-                    <span style={{ fontSize: '11px', opacity: 0.85 }}>Giãn cách xa</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
+          <SrsFlashcardDeck
+            deck={srsDeck}
+            onReviewedCountChange={setSessionReviewed}
+            onEmptyFallback={() => setDeckSource('all')}
+          />
         </div>
       )}
 

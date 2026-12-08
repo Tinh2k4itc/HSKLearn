@@ -17,6 +17,7 @@ import { POS_LABELS } from '../data/foundationData';
 import { useLearning } from '../context/LearningContext';
 import { TonePinyin } from './TonePinyin';
 import { speakChinese } from '../utils/speech';
+import { gsap, prefersReducedMotion, useGSAP } from '../utils/gsapSetup';
 
 type ArenaSubMode = 'quiz' | 'typing';
 type QuizDirection = 'mixed' | 'zh-to-vi' | 'vi-to-zh' | 'zh-to-pinyin';
@@ -124,6 +125,7 @@ export const VocabPracticeArena: React.FC<VocabPracticeArenaProps> = ({
   const [typingChecked, setTypingChecked] = useState<null | { ok: boolean; note?: string }>(null);
   const [showHint, setShowHint] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const arenaRootRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setSubMode(initialMode);
@@ -160,6 +162,78 @@ export const VocabPracticeArena: React.FC<VocabPracticeArenaProps> = ({
   }, [deckKey, subMode, quizDirection, typingMode, restartDeck]);
 
   const currentWord = queue[cursor] ?? null;
+
+  // GSAP Question & Options Stagger Entrance
+  useGSAP(
+    () => {
+      if (!arenaRootRef.current || prefersReducedMotion() || finished) return;
+      const promptEl = arenaRootRef.current.querySelector('[data-gsap="quiz-prompt"]');
+      const opts = arenaRootRef.current.querySelectorAll('.quiz-option-btn');
+
+      const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+      if (promptEl) {
+        tl.fromTo(
+          promptEl,
+          { y: 10, scale: 0.96, autoAlpha: 0 },
+          { y: 0, scale: 1, autoAlpha: 1, duration: 0.28, clearProps: 'transform,opacity,visibility' },
+          0
+        );
+      }
+      if (opts.length > 0) {
+        tl.fromTo(
+          opts,
+          { y: 14, autoAlpha: 0 },
+          {
+            y: 0,
+            autoAlpha: 1,
+            duration: 0.28,
+            stagger: 0.042,
+            clearProps: 'transform,opacity,visibility',
+          },
+          0.05
+        );
+      }
+    },
+    { scope: arenaRootRef, dependencies: [currentWord?.id, cursor, subMode, finished] }
+  );
+
+  // GSAP Feedback Banner Slide-In & Selected Option Reaction
+  useGSAP(
+    () => {
+      if (!arenaRootRef.current || prefersReducedMotion()) return;
+      if (!pickedOption && !typingChecked) return;
+
+      const banner = arenaRootRef.current.querySelector('.quiz-feedback-banner');
+      if (banner) {
+        gsap.fromTo(
+          banner,
+          { y: 12, scale: 0.985, autoAlpha: 0 },
+          { y: 0, scale: 1, autoAlpha: 1, duration: 0.3, ease: 'back.out(1.4)' }
+        );
+      }
+
+      const rightBtn = arenaRootRef.current.querySelector('.quiz-option-btn.is-correct');
+      const wrongBtn = arenaRootRef.current.querySelector('.quiz-option-btn.is-wrong');
+
+      if (rightBtn) {
+        gsap.fromTo(
+          rightBtn,
+          { scale: 0.97 },
+          { scale: 1, duration: 0.36, ease: 'back.out(2.4)', clearProps: 'transform' }
+        );
+      }
+      if (wrongBtn) {
+        gsap
+          .timeline()
+          .to(wrongBtn, { x: -7, duration: 0.055 })
+          .to(wrongBtn, { x: 7, duration: 0.07 })
+          .to(wrongBtn, { x: -5, duration: 0.065 })
+          .to(wrongBtn, { x: 4, duration: 0.06 })
+          .to(wrongBtn, { x: 0, duration: 0.06, clearProps: 'transform' });
+      }
+    },
+    { scope: arenaRootRef, dependencies: [pickedOption, Boolean(typingChecked)] }
+  );
 
   const advanceNext = useCallback(() => {
     clearAutoTimer();
@@ -340,7 +414,7 @@ export const VocabPracticeArena: React.FC<VocabPracticeArenaProps> = ({
   );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+    <div ref={arenaRootRef} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       {/* Top Mode & Config Bar */}
       <div
         className="editorial-card"
@@ -545,8 +619,8 @@ export const VocabPracticeArena: React.FC<VocabPracticeArenaProps> = ({
 
             {/* SUBMODE 1: MULTIPLE-CHOICE QUIZ */}
             {subMode === 'quiz' && quizQuestion && (
-              <div key={`quiz-${currentWord.id}-${cursor}`} className="quiz-question-stage">
-                <div style={{ textAlign: 'center', padding: '10px 0 20px' }}>
+              <div key={`quiz-${currentWord.id}-${cursor}`}>
+                <div data-gsap="quiz-prompt" style={{ textAlign: 'center', padding: '10px 0 20px' }}>
                   <div
                     style={{
                       fontSize: '12.5px',
