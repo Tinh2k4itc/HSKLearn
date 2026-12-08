@@ -17,6 +17,7 @@ import { POS_LABELS } from '../data/foundationData';
 import { useLearning } from '../context/LearningContext';
 import { TonePinyin } from './TonePinyin';
 import { speakChinese } from '../utils/speech';
+import { triggerHaptic } from '../utils/nativeBridge';
 import { gsap, prefersReducedMotion, useGSAP } from '../utils/gsapSetup';
 
 type ArenaSubMode = 'quiz' | 'typing';
@@ -285,6 +286,7 @@ export const VocabPracticeArena: React.FC<VocabPracticeArenaProps> = ({
       const isCorrect = chosen.id === currentWord.id;
 
       // 1. Update local visual feedback state FIRST for instant 60fps button & banner animation
+      triggerHaptic(isCorrect ? 'success' : 'error');
       setPickedOption(chosen.id);
       if (isCorrect) {
         setCorrectCount((c) => c + 1);
@@ -387,6 +389,7 @@ export const VocabPracticeArena: React.FC<VocabPracticeArenaProps> = ({
     }
 
     setTypingChecked({ ok, note });
+    triggerHaptic(ok ? 'success' : 'error');
     if (ok) {
       setCorrectCount((c) => c + 1);
       setStreakCount((s) => s + 1);

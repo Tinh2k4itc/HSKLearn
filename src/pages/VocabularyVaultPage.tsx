@@ -43,9 +43,15 @@ export const VocabularyVaultPage: React.FC = () => {
     'all' | 'new' | 'learning' | 'mastered' | 'bookmarked' | 'extra'
   >('all');
   const [inspectWord, setInspectWord] = useState<VocabItem | null>(null);
+  const [visibleLimit, setVisibleLimit] = useState(36);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const pageRef = useRef<HTMLDivElement | null>(null);
 
   useGsapPageReveal(pageRef, [viewMode, lessonFilter, posFilter, statusFilter]);
+
+  useEffect(() => {
+    setVisibleLimit(36);
+  }, [query, lessonFilter, posFilter, statusFilter, viewMode]);
 
   useEffect(() => {
     if (modeParam === 'quiz' || modeParam === 'typing') {
@@ -102,6 +108,29 @@ export const VocabularyVaultPage: React.FC = () => {
     (w) => state.words[w.id]?.status === 'mastered'
   ).length;
 
+  const visibleWords = useMemo(
+    () => filteredWords.slice(0, visibleLimit),
+    [filteredWords, visibleLimit]
+  );
+
+  // Mobile-friendly progressive IntersectionObserver list loading (avoids mounting 330 cards at once)
+  useEffect(() => {
+    if (viewMode !== 'browse' || visibleLimit >= filteredWords.length) return;
+    const node = loadMoreRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleLimit((prev) => Math.min(filteredWords.length, prev + 36));
+        }
+      },
+      { rootMargin: '280px' }
+    );
+    obs.observe(node);
+    return () => obs.disconnect();
+  }, [viewMode, visibleLimit, filteredWords.length]);
+
   return (
     <div ref={pageRef} className="page-container">
       {/* Header */}
@@ -155,14 +184,10 @@ export const VocabularyVaultPage: React.FC = () => {
 
       {/* Filter Bar */}
       <div
-        className="editorial-card"
+        className="editorial-card filter-bar-4"
         style={{
           padding: '15px 18px',
           marginBottom: '20px',
-          display: 'grid',
-          gridTemplateColumns: 'minmax(220px, 1.4fr) repeat(3, minmax(145px, 1fr))',
-          gap: '12px',
-          alignItems: 'center',
         }}
       >
         <div style={{ position: 'relative' }}>
@@ -247,7 +272,7 @@ export const VocabularyVaultPage: React.FC = () => {
           </div>
 
           <div className="grid-3">
-            {filteredWords.map((word) => {
+            {visibleWords.map((word) => {
               const wp = state.words[word.id];
               const mastered = wp?.status === 'mastered';
               const bookmarked = wp?.bookmarked ?? false;
@@ -407,6 +432,23 @@ export const VocabularyVaultPage: React.FC = () => {
               );
             })}
           </div>
+
+          {visibleLimit < filteredWords.length && (
+            <div
+              ref={loadMoreRef}
+              style={{ textAlign: 'center', padding: '24px 0 8px' }}
+            >
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() =>
+                  setVisibleLimit((prev) => Math.min(filteredWords.length, prev + 36))
+                }
+              >
+                Hiển thị thêm ({visibleLimit} / {filteredWords.length} từ)
+              </button>
+            </div>
+          )}
         </>
       )}
 

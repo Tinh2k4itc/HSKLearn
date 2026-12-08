@@ -244,14 +244,7 @@ export const MizigeCanvasModal: React.FC<MizigeCanvasModalProps> = ({ word, onCl
         </div>
 
         {/* Main Content */}
-        <div
-          style={{
-            padding: '24px',
-            display: 'grid',
-            gridTemplateColumns: chars.length > 0 ? '250px minmax(0, 1fr)' : '1fr',
-            gap: '24px',
-          }}
-        >
+        <div className={`mizige-modal-grid ${chars.length === 0 ? 'no-chars' : ''}`}>
           {/* Left Column: Mizige Stroke & Freehand Studio */}
           {chars.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>

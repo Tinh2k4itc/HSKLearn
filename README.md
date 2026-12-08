@@ -25,7 +25,7 @@ Website học tập và ôn luyện toàn diện được xây dựng bám sát 
 ## Khởi chạy dự án
 
 1. Sao chép `.env.example` thành `.env` (hoặc cấu hình biến môi trường `VITE_SUPABASE_URL` và `VITE_SUPABASE_PUBLISHABLE_KEY`).
-2. Cài đặt và chạy:
+2. Cài đặt và chạy bản Web / PWA:
 
 ```powershell
 npm install
@@ -33,3 +33,18 @@ npm run dev
 ```
 
 Sau đó mở trình duyệt tại địa chỉ `http://localhost:5173`.
+
+## Đóng gói ứng dụng di động Native (Android & iOS qua Capacitor)
+
+Dự án đã tích hợp sẵn **Capacitor Native Runtime** (`android/` & `ios/`) cùng các cầu nối gốc cho **Phát âm `zh-CN` (`@capacitor-community/text-to-speech`)**, **Nhận diện giọng nói Micro `zh-CN` (`@capacitor-community/speech-recognition`)**, **Rung xúc giác (`@capacitor/haptics`)**, **Nút Back vật lý Android** và **Offline PWA Service Worker**:
+
+```powershell
+# Biên dịch bản mới nhất và đồng bộ sang cả Android & iOS
+npm run mobile:sync
+
+# Mở dự án trong Android Studio để chạy máy ảo / xuất file .apk hoặc .aab
+npm run mobile:android
+
+# (Trên macOS) Mở dự án trong Xcode để chạy iPhone / xuất file .ipa lên App Store
+npm run mobile:ios
+```

@@ -5,6 +5,7 @@ import { POS_LABELS } from '../data/foundationData';
 import { SrsRating, useLearning } from '../context/LearningContext';
 import { TonePinyin } from './TonePinyin';
 import { speakChinese } from '../utils/speech';
+import { triggerHaptic } from '../utils/nativeBridge';
 import { gsap, prefersReducedMotion, useGSAP } from '../utils/gsapSetup';
 
 interface SrsFlashcardDeckProps {
@@ -33,6 +34,7 @@ export const SrsFlashcardDeck: React.FC<SrsFlashcardDeckProps> = ({
 
   const quickTiltX = useRef<gsap.QuickToFunc | null>(null);
   const quickTiltY = useRef<gsap.QuickToFunc | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   // Reset card index when deck source changes meaningfully
   const deckSignature = deck.map((d) => d.id).slice(0, 8).join('|') + `:${deck.length}`;
@@ -96,6 +98,7 @@ export const SrsFlashcardDeck: React.FC<SrsFlashcardDeckProps> = ({
   // Context-safe 3D card flip timeline
   const handleToggleFlip = contextSafe(() => {
     if (isAnimating || !flipperRef.current) return;
+    triggerHaptic('light');
     const nextFlipped = !flipped;
     setFlipped(nextFlipped);
 
@@ -151,6 +154,7 @@ export const SrsFlashcardDeck: React.FC<SrsFlashcardDeckProps> = ({
   // Context-safe directional swipe-out + next card deal-in
   const handleRateCard = contextSafe((rating: SrsRating) => {
     if (!activeCard || isAnimating || !flipperRef.current) return;
+    triggerHaptic(rating >= 2 ? 'success' : 'warning');
     const ratedWordId = activeCard.id;
 
     // Direction based on rating: 0 (left/forget), 1 (down-left/hard), 2 (right/good), 3 (up-right/easy)
@@ -257,6 +261,41 @@ export const SrsFlashcardDeck: React.FC<SrsFlashcardDeckProps> = ({
     quickTiltY.current?.(0);
   };
 
+  // Native Mobile Touch Swipe Left (Quên) / Swipe Right (Nhớ tốt) when card is flipped
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!flipped || isAnimating) return;
+    const t = e.touches[0];
+    touchStartRef.current = { x: t.clientX, y: t.clientY };
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!flipped || isAnimating || !touchStartRef.current || !flipperRef.current) return;
+    const t = e.touches[0];
+    const dx = t.clientX - touchStartRef.current.x;
+    const dy = t.clientY - touchStartRef.current.y;
+    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 12) {
+      gsap.set(flipperRef.current, {
+        x: dx * 0.65,
+        rotation: dx * 0.04,
+      });
+    }
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!flipped || isAnimating || !touchStartRef.current || !flipperRef.current) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touchStartRef.current.x;
+    touchStartRef.current = null;
+
+    if (dx > 78) {
+      handleRateCard(2); // Swipe Right -> Nhớ tốt
+    } else if (dx < -78) {
+      handleRateCard(0); // Swipe Left -> Quên
+    } else {
+      gsap.to(flipperRef.current, { x: 0, rotation: 0, duration: 0.22, ease: 'power2.out' });
+    }
+  };
+
   // Keyboard shortcuts: Space to flip, R to speak, 1-4 to rate
   useEffect(() => {
     if (!activeCard) return;
@@ -301,6 +340,9 @@ export const SrsFlashcardDeck: React.FC<SrsFlashcardDeckProps> = ({
       <div
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
         style={{
           position: 'relative',
           perspective: '1300px',

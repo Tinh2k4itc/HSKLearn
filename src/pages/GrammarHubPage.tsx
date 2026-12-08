@@ -97,13 +97,10 @@ export const GrammarHubPage: React.FC = () => {
         <>
           {/* Filter Bar */}
           <div
-            className="editorial-card"
+            className="editorial-card filter-bar-3"
             style={{
               padding: '16px 20px',
               marginBottom: '20px',
-              display: 'grid',
-              gridTemplateColumns: 'minmax(220px, 1.4fr) minmax(220px, 1.2fr) minmax(160px, 0.8fr)',
-              gap: '12px',
             }}
           >
             <div style={{ position: 'relative' }}>
@@ -341,14 +338,7 @@ export const GrammarHubPage: React.FC = () => {
                 {pair.subtitle}
               </p>
 
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: `repeat(${pair.items.length}, minmax(0, 1fr))`,
-                  gap: '14px',
-                  marginBottom: '14px',
-                }}
-              >
+              <div className="contrast-items-grid">
                 {pair.items.map((item, idx) => (
                   <div
                     key={idx}

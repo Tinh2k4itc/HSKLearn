@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { App as CapApp } from '@capacitor/app';
 import {
   Award,
   BookMarked,
@@ -19,10 +20,12 @@ import {
 } from 'lucide-react';
 import { useLearning } from '../context/LearningContext';
 import { ALL_VOCABULARY } from '../data/curriculumIndex';
+import { isNativeMobile, triggerHaptic } from '../utils/nativeBridge';
 import { AuthModal } from './AuthModal';
 
 export const AppLayout: React.FC = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const isLanding = location.pathname === '/';
 
   const {
@@ -38,6 +41,36 @@ export const AppLayout: React.FC = () => {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [importText, setImportText] = useState('');
   const [importStatus, setImportStatus] = useState<string>('');
+
+  // Android Hardware / System Back Gesture handling (Platform-Respectful Mobile Navigation)
+  useEffect(() => {
+    if (!isNativeMobile()) return;
+    let listenerHandle: { remove: () => Promise<void> } | null = null;
+
+    CapApp.addListener('backButton', ({ canGoBack }) => {
+      if (showAuthModal) {
+        setShowAuthModal(false);
+        return;
+      }
+      if (showDataModal) {
+        setShowDataModal(false);
+        return;
+      }
+      if (location.pathname === '/dashboard' || location.pathname === '/') {
+        CapApp.exitApp();
+      } else if (canGoBack) {
+        navigate(-1);
+      } else {
+        navigate('/dashboard', { replace: true });
+      }
+    }).then((h) => {
+      listenerHandle = h;
+    });
+
+    return () => {
+      listenerHandle?.remove();
+    };
+  }, [location.pathname, navigate, showAuthModal, showDataModal]);
 
   const dueCount = useMemo(() => {
     const now = Date.now();
@@ -75,10 +108,14 @@ export const AppLayout: React.FC = () => {
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <div className="app-shell-root" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <header className="app-header">
         <div className="header-inner">
-          <NavLink to="/" className="brand-lockup">
+          <NavLink
+            to={isNativeMobile() ? '/dashboard' : '/'}
+            className="brand-lockup"
+            onClick={() => triggerHaptic('light')}
+          >
             <div className="brand-seal">汉</div>
             <div>
               <div
@@ -92,13 +129,14 @@ export const AppLayout: React.FC = () => {
               >
                 Hán Ngữ Thư Phòng
               </div>
-              <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', fontWeight: 500 }}>
+              <div className="brand-subtitle" style={{ fontSize: '11.5px', color: 'var(--text-muted)', fontWeight: 500 }}>
                 Hệ thống Giáo trình HSK 3.0 Chuyên sâu
               </div>
             </div>
           </NavLink>
 
-          <nav className="nav-links" aria-label="Điều hướng chính">
+          {/* Desktop Navigation (Hidden on mobile phones where Thumb-Zone Bottom Tab Bar takes over) */}
+          <nav className="nav-links desktop-only-nav" aria-label="Điều hướng chính">
             <NavLink
               to="/dashboard"
               className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
@@ -152,7 +190,10 @@ export const AppLayout: React.FC = () => {
             {!isLanding && (
               <button
                 className="stat-pill"
-                onClick={toggleToneColors}
+                onClick={() => {
+                  triggerHaptic('light');
+                  toggleToneColors();
+                }}
                 style={{
                   cursor: 'pointer',
                   borderColor: state.showToneColors
@@ -161,6 +202,7 @@ export const AppLayout: React.FC = () => {
                   color: state.showToneColors ? 'var(--cinnabar)' : 'var(--text-muted)',
                 }}
                 title="Bật/tắt mã màu 4 thanh điệu Pinyin"
+                aria-label="Bật tắt màu thanh điệu"
               >
                 <Palette size={14} />
               </button>
@@ -176,7 +218,10 @@ export const AppLayout: React.FC = () => {
 
             <button
               className="stat-pill"
-              onClick={() => setShowAuthModal(true)}
+              onClick={() => {
+                triggerHaptic('light');
+                setShowAuthModal(true);
+              }}
               style={{
                 cursor: 'pointer',
                 borderColor: user ? 'var(--jade-border)' : 'var(--cinnabar-border)',
@@ -186,7 +231,7 @@ export const AppLayout: React.FC = () => {
               title="Đăng nhập & đồng bộ tiến độ đám mây Supabase"
             >
               <Cloud size={14} />
-              <span>
+              <span className="cloud-btn-label">
                 {user
                   ? cloudStatus === 'syncing'
                     ? 'Đồng bộ...'
@@ -198,10 +243,12 @@ export const AppLayout: React.FC = () => {
             <button
               className="btn btn-ghost btn-sm"
               onClick={() => {
+                triggerHaptic('light');
                 setImportStatus('');
                 setShowDataModal(true);
               }}
               title="Sao lưu & Khôi phục JSON"
+              aria-label="Sao lưu dữ liệu"
             >
               <Database size={15} />
             </button>
@@ -213,14 +260,7 @@ export const AppLayout: React.FC = () => {
         <Outlet />
       </main>
 
-      <footer
-        style={{
-          borderTop: '1px solid var(--border-light)',
-          background: 'var(--bg-subtle)',
-          padding: '26px 24px',
-          marginTop: 'auto',
-        }}
-      >
+      <footer className="app-footer">
         <div
           style={{
             maxWidth: '1320px',
@@ -238,7 +278,7 @@ export const AppLayout: React.FC = () => {
             <strong style={{ color: 'var(--text-ink)' }}>
               Hán Ngữ Thư Phòng · HSKLearn
             </strong>{' '}
-            — Nền tảng học từ vựng, chữ Hán, ngữ pháp & ôn luyện SRS đa giáo trình.
+            — Nền tảng học từ vựng, chữ Hán, ngữ pháp & ôn luyện SRS đa nền tảng (Web · Android · iOS).
           </div>
           <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
             <span>Thanh 1: Đỏ chu sa</span>
@@ -251,6 +291,65 @@ export const AppLayout: React.FC = () => {
           </div>
         </div>
       </footer>
+
+      {/* Mobile-First Thumb-Zone Bottom Tab Bar (Apple HIG 49pt / Material 3 Bottom Navigation) */}
+      <nav className="mobile-bottom-nav" aria-label="Điều hướng di động">
+        <NavLink
+          to="/dashboard"
+          onClick={() => triggerHaptic('light')}
+          className={({ isActive }) => `mobile-tab-item ${isActive ? 'active' : ''}`}
+        >
+          <LayoutDashboard size={20} />
+          <span>Tủ sách</span>
+        </NavLink>
+
+        <NavLink
+          to="/courses/new-hsk-1"
+          onClick={() => triggerHaptic('light')}
+          className={({ isActive }) =>
+            `mobile-tab-item ${
+              isActive || location.pathname.startsWith('/lesson/') ? 'active' : ''
+            }`
+          }
+        >
+          <BookMarked size={20} />
+          <span>HSK 1</span>
+        </NavLink>
+
+        <NavLink
+          to="/vocabulary"
+          onClick={() => triggerHaptic('light')}
+          className={({ isActive }) => `mobile-tab-item ${isActive ? 'active' : ''}`}
+        >
+          <BookOpen size={20} />
+          <span>Từ vựng</span>
+        </NavLink>
+
+        <NavLink
+          to="/practice"
+          onClick={() => triggerHaptic('light')}
+          className={({ isActive }) => `mobile-tab-item ${isActive ? 'active' : ''}`}
+        >
+          <div style={{ position: 'relative', display: 'inline-flex' }}>
+            <Sparkles size={20} />
+            {dueCount > 0 && <span className="mobile-tab-badge">{dueCount > 99 ? '99+' : dueCount}</span>}
+          </div>
+          <span>Ôn SRS</span>
+        </NavLink>
+
+        <NavLink
+          to="/grammar"
+          onClick={() => triggerHaptic('light')}
+          className={({ isActive }) =>
+            `mobile-tab-item ${
+              isActive || location.pathname === '/foundation' ? 'active' : ''
+            }`
+          }
+        >
+          <GraduationCap size={20} />
+          <span>Ngữ pháp</span>
+        </NavLink>
+      </nav>
 
       {showDataModal && (
         <div className="modal-backdrop" onClick={() => setShowDataModal(false)}>
@@ -315,7 +414,7 @@ export const AppLayout: React.FC = () => {
                 borderRadius: '6px',
                 border: '1px solid var(--border-strong)',
                 fontFamily: 'var(--font-mono)',
-                fontSize: '12px',
+                fontSize: '16px',
                 marginBottom: '10px',
               }}
             />

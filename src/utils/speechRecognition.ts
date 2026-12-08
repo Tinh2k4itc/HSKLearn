@@ -1,4 +1,9 @@
-// Chinese Speech Recognition (zh-CN) & Character-Level Pronunciation Evaluator
+// Cross-Platform Chinese Speech Recognition (zh-CN) & Character-Level Pronunciation Evaluator
+// Supports Native Android SpeechRecognizer & iOS SFSpeechRecognizer via Capacitor,
+// plus Web Speech Recognition API on Chrome/Edge/Safari.
+
+import { SpeechRecognition as NativeSpeechRecognition } from '@capacitor-community/speech-recognition';
+import { isNativeMobile } from './nativeBridge';
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
@@ -35,6 +40,7 @@ interface SpeechRecognitionInstance {
 type SpeechRecognitionCtor = new () => SpeechRecognitionInstance;
 
 export function isSpeechRecognitionSupported(): boolean {
+  if (isNativeMobile()) return true;
   if (typeof window === 'undefined') return false;
   const w = window as unknown as {
     SpeechRecognition?: SpeechRecognitionCtor;
@@ -57,7 +63,6 @@ const DIGIT_TO_HANZI: Record<string, string> = {
 };
 
 function normalizeChineseStream(input: string): string {
-  // Strip punctuation & spaces, normalize Arabic digits to Chinese characters for fair comparison
   const cleaned = input
     .toUpperCase()
     .replace(/[，。！？、；：“”‘’（）()!?,.;:\s+—\-]/g, '');
@@ -102,7 +107,6 @@ export function evaluateChinesePronunciation(
 
   for (const candidate of spokenAlternatives) {
     const spokenNorm = normalizeChineseStream(candidate);
-    // Compute LCS alignment indices on targetNorm
     const m = targetNorm.length;
     const n = spokenNorm.length;
     const dp: number[][] = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
@@ -141,8 +145,7 @@ export function evaluateChinesePronunciation(
     }
 
     const recall = matchedSet.size / m;
-    const lengthPenalty =
-      n > m * 1.8 ? Math.max(0.75, 1 - (n - m) * 0.05) : 1;
+    const lengthPenalty = n > m * 1.8 ? Math.max(0.75, 1 - (n - m) * 0.05) : 1;
     const score = Math.min(100, Math.round(recall * lengthPenalty * 100));
 
     if (score > bestScore) {
@@ -152,7 +155,6 @@ export function evaluateChinesePronunciation(
     }
   }
 
-  // Map matched indices back onto original targetText characters (preserving punctuation)
   let normCursor = 0;
   const charBreakdown: CharMatchItem[] = Array.from(targetText).map((ch) => {
     const isPunct = /[，。！？、；：“”‘’（）()!?,.;:\s+—\-]/.test(ch);
@@ -188,6 +190,98 @@ export function startChineseSpeechRecognition(callbacks: {
   onError: (messageVi: string) => void;
   onEnd: () => void;
 }): () => void {
+  // 1. Native Android / iOS Speech Recognition via Capacitor
+  if (isNativeMobile()) {
+    let latestMatches: string[] = [];
+    let stopped = false;
+
+    const cleanupNative = async () => {
+      if (stopped) return;
+      stopped = true;
+      try {
+        await NativeSpeechRecognition.stop();
+      } catch {
+        // ignore
+      }
+      try {
+        await NativeSpeechRecognition.removeAllListeners();
+      } catch {
+        // ignore
+      }
+      if (latestMatches.length > 0) {
+        callbacks.onFinal(latestMatches);
+      }
+      callbacks.onEnd();
+    };
+
+    (async () => {
+      try {
+        const avail = await NativeSpeechRecognition.available();
+        if (!avail.available) {
+          callbacks.onError('Thiết bị di động của bạn chưa bật dịch vụ nhận diện giọng nói.');
+          callbacks.onEnd();
+          return;
+        }
+
+        const perm = await NativeSpeechRecognition.checkPermissions();
+        if (perm.speechRecognition !== 'granted') {
+          const req = await NativeSpeechRecognition.requestPermissions();
+          if (req.speechRecognition !== 'granted') {
+            callbacks.onError('Vui lòng cấp quyền Micro & Nhận diện giọng nói trong Cài đặt máy.');
+            callbacks.onEnd();
+            return;
+          }
+        }
+
+        await NativeSpeechRecognition.addListener(
+          'partialResults',
+          (data: { matches?: string[] }) => {
+            if (data.matches && data.matches.length > 0) {
+              latestMatches = data.matches;
+              callbacks.onInterim(data.matches[0]);
+            }
+          }
+        );
+
+        await NativeSpeechRecognition.addListener(
+          'listeningState',
+          (state: { status: 'started' | 'stopped' }) => {
+            if (state.status === 'stopped' && !stopped) {
+              cleanupNative();
+            }
+          }
+        );
+
+        const res = await NativeSpeechRecognition.start({
+          language: 'zh-CN',
+          maxResults: 4,
+          partialResults: true,
+          popup: false,
+        });
+
+        if (res?.matches && res.matches.length > 0) {
+          latestMatches = res.matches;
+          if (!stopped) {
+            stopped = true;
+            await NativeSpeechRecognition.removeAllListeners().catch(() => {});
+            callbacks.onFinal(res.matches);
+            callbacks.onEnd();
+          }
+        }
+      } catch {
+        if (!stopped) {
+          callbacks.onError('Không nhận diện được giọng đọc. Hãy nhấn Micro và thử lại nhé.');
+          callbacks.onEnd();
+        }
+      }
+    })();
+
+    return () => {
+      cleanupNative();
+    };
+  }
+
+  // 2. Web Browser Speech Recognition
   const w = window as unknown as {
     SpeechRecognition?: SpeechRecognitionCtor;
     webkitSpeechRecognition?: SpeechRecognitionCtor;
@@ -196,7 +290,7 @@ export function startChineseSpeechRecognition(callbacks: {
 
   if (!Ctor) {
     callbacks.onError(
-      'Trình duyệt hiện tại chưa hỗ trợ nhận diện giọng nói. Vui lòng mở bằng Google Chrome hoặc Microsoft Edge.'
+      'Trình duyệt hiện tại chưa hỗ trợ nhận diện giọng nói. Vui lòng mở bằng App Android/iOS, Chrome hoặc Edge.'
     );
     callbacks.onEnd();
     return () => {};
@@ -207,8 +301,6 @@ export function startChineseSpeechRecognition(callbacks: {
   recognition.interimResults = true;
   recognition.continuous = false;
   recognition.maxAlternatives = 4;
-
-  let finalized = false;
 
   recognition.onresult = (event) => {
     let interimText = '';
@@ -230,7 +322,6 @@ export function startChineseSpeechRecognition(callbacks: {
     }
 
     if (finalAlts.length > 0) {
-      finalized = true;
       callbacks.onFinal(finalAlts);
     }
   };
@@ -238,7 +329,7 @@ export function startChineseSpeechRecognition(callbacks: {
   recognition.onerror = (event) => {
     const code = event.error;
     if (code === 'not-allowed' || code === 'service-not-allowed') {
-      callbacks.onError('Vui lòng cấp quyền truy cập Micro cho trình duyệt để chấm phát âm.');
+      callbacks.onError('Vui lòng cấp quyền truy cập Micro cho ứng dụng để chấm phát âm.');
     } else if (code === 'no-speech') {
       callbacks.onError('Chưa nghe thấy giọng đọc. Hãy đưa micro lại gần và đọc to hơn nhé!');
     } else if (code !== 'aborted') {
@@ -247,11 +338,7 @@ export function startChineseSpeechRecognition(callbacks: {
   };
 
   recognition.onend = () => {
-    if (!finalized) {
-      callbacks.onEnd();
-    } else {
-      callbacks.onEnd();
-    }
+    callbacks.onEnd();
   };
 
   try {
