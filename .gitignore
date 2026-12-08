@@ -27,6 +27,8 @@ android/build/
 android/app/build/
 android/app/release/
 android/local.properties
+releases/
+*.apk
 android/app/src/main/assets/public/
 android/app/src/main/assets/capacitor.config.json
 ios/App/Pods/

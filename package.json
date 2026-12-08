@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "mobile:sync": "npm run build && npx cap sync android && npx cap copy ios",
     "mobile:sync:ios": "npm run build && npx cap sync ios",
+    "mobile:apk": "powershell -ExecutionPolicy Bypass -File scripts/build-apk.ps1",
     "mobile:android": "npx cap open android",
     "mobile:ios": "npx cap open ios"
   },
