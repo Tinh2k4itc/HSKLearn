@@ -11,7 +11,9 @@ import {
   EyeOff,
   Gift,
   GraduationCap,
+  Keyboard,
   Layers,
+  ListChecks,
   MessageSquare,
   Mic,
   Pencil,
@@ -30,6 +32,7 @@ import { TonePinyin } from '../components/TonePinyin';
 import { MizigeCanvasModal } from '../components/MizigeCanvasModal';
 import { ExerciseRunner } from '../components/ExerciseRunner';
 import { PronunciationCoach } from '../components/PronunciationCoach';
+import { VocabPracticeArena } from '../components/VocabPracticeArena';
 import { speakChinese, speakDialogueSequence, stopChineseSpeech } from '../utils/speech';
 
 type StudioStep = 'overview' | 'vocab' | 'dialogue' | 'grammar' | 'practice';
@@ -53,6 +56,7 @@ export const LessonStudioPage: React.FC = () => {
   const [inspectWord, setInspectWord] = useState<VocabItem | null>(null);
 
   // Vocab tab controls
+  const [vocabSubView, setVocabSubView] = useState<'cards' | 'quiz' | 'typing'>('cards');
   const [vocabFilter, setVocabFilter] = useState<'all' | 1 | 2 | 3 | 'special'>('all');
   const [hidePinyinVocab, setHidePinyinVocab] = useState(false);
   const [hideMeaningVocab, setHideMeaningVocab] = useState(false);
@@ -70,6 +74,7 @@ export const LessonStudioPage: React.FC = () => {
 
   useEffect(() => {
     setActiveStep('overview');
+    setVocabSubView('cards');
     setVocabFilter('all');
     setDialogueIdx(0);
     setRoleplaySpeaker('none');
@@ -193,8 +198,8 @@ export const LessonStudioPage: React.FC = () => {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <Link to="/" className="btn btn-outline btn-sm">
-            <ArrowLeft size={14} /> Lộ trình 15 bài
+          <Link to="/courses/new-hsk-1" className="btn btn-outline btn-sm">
+            <ArrowLeft size={14} /> Mục lục sách New HSK 1
           </Link>
           <span style={{ color: 'var(--border-strong)' }}>/</span>
           <span style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: 600 }}>
@@ -549,11 +554,50 @@ export const LessonStudioPage: React.FC = () => {
           {/* STEP 2: DEEP VOCABULARY */}
           {activeStep === 'vocab' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+              {/* 3-Mode Vocab Learning Switcher: Cards vs Quiz vs Typing */}
+              <div
+                className="editorial-card"
+                style={{
+                  padding: '12px 16px',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '10px',
+                  background: 'var(--bg-subtle)',
+                }}
+              >
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <button
+                    className={`btn btn-sm ${vocabSubView === 'cards' ? 'btn-primary' : 'btn-outline'}`}
+                    onClick={() => setVocabSubView('cards')}
+                  >
+                    <BookOpen size={14} /> 1. Thẻ từ & Bút thuận ({filteredVocab.length})
+                  </button>
+                  <button
+                    className={`btn btn-sm ${vocabSubView === 'quiz' ? 'btn-primary' : 'btn-outline'}`}
+                    onClick={() => setVocabSubView('quiz')}
+                  >
+                    <ListChecks size={14} /> 2. Trắc nghiệm Từ vựng
+                  </button>
+                  <button
+                    className={`btn btn-sm ${vocabSubView === 'typing' ? 'btn-primary' : 'btn-outline'}`}
+                    onClick={() => setVocabSubView('typing')}
+                  >
+                    <Keyboard size={14} /> 3. Luyện gõ Chữ Hán & Pinyin
+                  </button>
+                </div>
+
+                <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                  Học thẻ từ xong → chuyển sang Trắc nghiệm & Gõ chữ để nhớ sâu 100%
+                </span>
+              </div>
+
               {/* Vocab Toolbar */}
               <div
                 className="editorial-card"
                 style={{
-                  padding: '16px 20px',
+                  padding: '14px 20px',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
@@ -591,25 +635,34 @@ export const LessonStudioPage: React.FC = () => {
                   )}
                 </div>
 
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                  <button
-                    className={`btn btn-sm ${hidePinyinVocab ? 'btn-primary' : 'btn-outline'}`}
-                    onClick={() => setHidePinyinVocab((v) => !v)}
-                  >
-                    {hidePinyinVocab ? <Eye size={14} /> : <EyeOff size={14} />}
-                    {hidePinyinVocab ? 'Hiện Pinyin' : 'Che Pinyin tự nhẩm'}
-                  </button>
-                  <button
-                    className={`btn btn-sm ${hideMeaningVocab ? 'btn-primary' : 'btn-outline'}`}
-                    onClick={() => setHideMeaningVocab((v) => !v)}
-                  >
-                    {hideMeaningVocab ? <Eye size={14} /> : <EyeOff size={14} />}
-                    {hideMeaningVocab ? 'Hiện nghĩa' : 'Che nghĩa tự nhớ'}
-                  </button>
-                </div>
+                {vocabSubView === 'cards' && (
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <button
+                      className={`btn btn-sm ${hidePinyinVocab ? 'btn-primary' : 'btn-outline'}`}
+                      onClick={() => setHidePinyinVocab((v) => !v)}
+                    >
+                      {hidePinyinVocab ? <Eye size={14} /> : <EyeOff size={14} />}
+                      {hidePinyinVocab ? 'Hiện Pinyin' : 'Che Pinyin tự nhẩm'}
+                    </button>
+                    <button
+                      className={`btn btn-sm ${hideMeaningVocab ? 'btn-primary' : 'btn-outline'}`}
+                      onClick={() => setHideMeaningVocab((v) => !v)}
+                    >
+                      {hideMeaningVocab ? <Eye size={14} /> : <EyeOff size={14} />}
+                      {hideMeaningVocab ? 'Hiện nghĩa' : 'Che nghĩa tự nhớ'}
+                    </button>
+                  </div>
+                )}
               </div>
 
-              {/* Vocab Grid */}
+              {vocabSubView !== 'cards' ? (
+                <VocabPracticeArena
+                  words={filteredVocab}
+                  initialMode={vocabSubView === 'typing' ? 'typing' : 'quiz'}
+                  scopeLabel={`Bài ${lesson.id}: ${lesson.titleVi}`}
+                />
+              ) : (
+              /* Vocab Grid */
               <div className="grid-2">
                 {filteredVocab.map((word) => {
                   const wp = state.words[word.id];
@@ -814,6 +867,7 @@ export const LessonStudioPage: React.FC = () => {
                   );
                 })}
               </div>
+              )}
 
               <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px' }}>
                 <button className="btn btn-outline" onClick={() => setActiveStep('overview')}>

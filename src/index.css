@@ -397,6 +397,29 @@ a {
   gap: 14px;
 }
 
+.landing-hero-grid {
+  max-width: 1260px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(300px, 0.9fr);
+  gap: 40px;
+  align-items: center;
+}
+
+.book-hero-grid {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+}
+
+.book-shelf-featured {
+  display: grid;
+  grid-template-columns: 135px minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+}
+
 /* Lesson Studio Layout */
 .studio-layout {
   display: grid;
@@ -585,7 +608,10 @@ a {
   }
   .grid-2,
   .grid-3,
-  .grid-4 {
+  .grid-4,
+  .landing-hero-grid,
+  .book-hero-grid,
+  .book-shelf-featured {
     grid-template-columns: 1fr;
   }
   .editorial-hero {

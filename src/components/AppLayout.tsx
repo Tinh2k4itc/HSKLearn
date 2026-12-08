@@ -1,15 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   Award,
+  BookMarked,
   BookOpen,
   Cloud,
-  Compass,
   Database,
   Download,
   Flame,
   GraduationCap,
   Languages,
+  LayoutDashboard,
   Palette,
   RotateCcw,
   Sparkles,
@@ -21,6 +22,9 @@ import { ALL_VOCABULARY } from '../data/curriculumIndex';
 import { AuthModal } from './AuthModal';
 
 export const AppLayout: React.FC = () => {
+  const location = useLocation();
+  const isLanding = location.pathname === '/';
+
   const {
     state,
     user,
@@ -55,7 +59,7 @@ export const AppLayout: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `new-hsk1-progress-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `hsklearn-progress-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -64,7 +68,9 @@ export const AppLayout: React.FC = () => {
     if (!importText.trim()) return;
     const ok = importProgressJson(importText);
     setImportStatus(
-      ok ? 'Khôi phục dữ liệu học tập thành công!' : 'Dữ liệu JSON không hợp lệ, vui lòng kiểm tra lại.'
+      ok
+        ? 'Khôi phục dữ liệu học tập thành công!'
+        : 'Dữ liệu JSON không hợp lệ, vui lòng kiểm tra lại.'
     );
   };
 
@@ -73,49 +79,64 @@ export const AppLayout: React.FC = () => {
       <header className="app-header">
         <div className="header-inner">
           <NavLink to="/" className="brand-lockup">
-            <div className="brand-seal">新</div>
+            <div className="brand-seal">汉</div>
             <div>
               <div
                 className="font-display"
-                style={{ fontSize: '18px', fontWeight: 700, lineHeight: 1.15, letterSpacing: '-0.01em' }}
+                style={{
+                  fontSize: '18px',
+                  fontWeight: 700,
+                  lineHeight: 1.15,
+                  letterSpacing: '-0.01em',
+                }}
               >
-                Tân Hán Ngữ HSK 1
+                Hán Ngữ Thư Phòng
               </div>
               <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', fontWeight: 500 }}>
-                Chuẩn HSK 3.0 · 15 Bài Chuyên Sâu
+                Hệ thống Giáo trình HSK 3.0 Chuyên sâu
               </div>
             </div>
           </NavLink>
 
           <nav className="nav-links" aria-label="Điều hướng chính">
             <NavLink
-              to="/"
-              end
+              to="/dashboard"
               className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
             >
-              <Compass size={15} />
-              Lộ trình 15 Bài
+              <LayoutDashboard size={15} />
+              Tủ sách Dashboard
+            </NavLink>
+            <NavLink
+              to="/courses/new-hsk-1"
+              className={({ isActive }) =>
+                `nav-link ${
+                  isActive || location.pathname.startsWith('/lesson/') ? 'active' : ''
+                }`
+              }
+            >
+              <BookMarked size={15} />
+              Sách New HSK 1
             </NavLink>
             <NavLink
               to="/vocabulary"
               className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
             >
               <BookOpen size={15} />
-              Kho Từ vựng
+              Từ vựng & Gõ chữ
             </NavLink>
             <NavLink
               to="/grammar"
               className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
             >
               <GraduationCap size={15} />
-              Lớp học Tiểu Ngữ
+              Ngữ pháp
             </NavLink>
             <NavLink
               to="/practice"
               className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
             >
               <Sparkles size={15} />
-              Ôn luyện SRS & Thi
+              Ôn tập SRS
               {dueCount > 0 && <span className="nav-badge">{dueCount}</span>}
             </NavLink>
             <NavLink
@@ -123,28 +144,31 @@ export const AppLayout: React.FC = () => {
               className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
             >
               <Languages size={15} />
-              Ngữ âm & Bút thuận
+              Ngữ âm
             </NavLink>
           </nav>
 
           <div className="header-stats">
-            <button
-              className="stat-pill"
-              onClick={toggleToneColors}
-              style={{
-                cursor: 'pointer',
-                borderColor: state.showToneColors ? 'var(--cinnabar-border)' : 'var(--border-light)',
-                color: state.showToneColors ? 'var(--cinnabar)' : 'var(--text-muted)',
-              }}
-              title="Bật/tắt mã màu 4 thanh điệu Pinyin"
-            >
-              <Palette size={14} />
-              <span>{state.showToneColors ? 'Màu thanh điệu' : 'Đơn sắc'}</span>
-            </button>
+            {!isLanding && (
+              <button
+                className="stat-pill"
+                onClick={toggleToneColors}
+                style={{
+                  cursor: 'pointer',
+                  borderColor: state.showToneColors
+                    ? 'var(--cinnabar-border)'
+                    : 'var(--border-light)',
+                  color: state.showToneColors ? 'var(--cinnabar)' : 'var(--text-muted)',
+                }}
+                title="Bật/tắt mã màu 4 thanh điệu Pinyin"
+              >
+                <Palette size={14} />
+              </button>
+            )}
 
             <div className="stat-pill" title="Chuỗi ngày học liên tiếp & Điểm kinh nghiệm">
               <Flame size={14} color="var(--cinnabar)" />
-              <span>{state.streakDays} ngày</span>
+              <span>{state.streakDays}</span>
               <span style={{ color: 'var(--border-strong)' }}>|</span>
               <Award size={14} color="var(--amber)" />
               <span>{state.xp} XP</span>
@@ -165,9 +189,9 @@ export const AppLayout: React.FC = () => {
               <span>
                 {user
                   ? cloudStatus === 'syncing'
-                    ? 'Đang đồng bộ...'
+                    ? 'Đồng bộ...'
                     : `${user.user_metadata?.display_name || user.email?.split('@')[0] || 'Cloud'} ✓`
-                  : 'Đăng nhập Cloud'}
+                  : 'Đăng nhập'}
               </span>
             </button>
 
@@ -193,7 +217,7 @@ export const AppLayout: React.FC = () => {
         style={{
           borderTop: '1px solid var(--border-light)',
           background: 'var(--bg-subtle)',
-          padding: '28px 24px',
+          padding: '26px 24px',
           marginTop: 'auto',
         }}
       >
@@ -212,9 +236,9 @@ export const AppLayout: React.FC = () => {
         >
           <div>
             <strong style={{ color: 'var(--text-ink)' }}>
-              Tân Hán Ngữ HSK 1 (新HSK教程 1 · Khung HSK 3.0)
+              Hán Ngữ Thư Phòng · HSKLearn
             </strong>{' '}
-            — Hệ thống học từ vựng, hội thoại phân vai, ngữ pháp chuyên sâu & lặp lại ngắt quãng SM-2.
+            — Nền tảng học từ vựng, chữ Hán, ngữ pháp & ôn luyện SRS đa giáo trình.
           </div>
           <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
             <span>Thanh 1: Đỏ chu sa</span>
@@ -235,7 +259,14 @@ export const AppLayout: React.FC = () => {
             style={{ maxWidth: '540px', padding: '24px' }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: '14px',
+              }}
+            >
               <h3 className="font-display" style={{ margin: 0, fontSize: '20px' }}>
                 Quản lý & Sao lưu Tiến độ Học tập
               </h3>
@@ -245,7 +276,7 @@ export const AppLayout: React.FC = () => {
             </div>
 
             <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', marginTop: 0 }}>
-              Toàn bộ tiến độ SRS, từ vựng đã thuộc, điểm ngữ pháp và điểm bài tập được lưu tự động trên trình duyệt. Bạn có thể xuất tệp JSON để sao lưu hoặc chuyển thiết bị.
+              Ngoài tính năng đồng bộ đám mây Supabase, bạn có thể xuất tệp JSON để lưu trữ ngoại tuyến hoặc khôi phục thủ công bất cứ lúc nào.
             </p>
 
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '14px' }}>
@@ -259,7 +290,11 @@ export const AppLayout: React.FC = () => {
                 className="btn btn-outline btn-sm"
                 style={{ color: 'var(--cinnabar)', marginLeft: 'auto' }}
                 onClick={() => {
-                  if (window.confirm('Bạn có chắc muốn đặt lại toàn bộ tiến độ học tập về ban đầu?')) {
+                  if (
+                    window.confirm(
+                      'Bạn có chắc muốn đặt lại toàn bộ tiến độ học tập về ban đầu?'
+                    )
+                  ) {
                     resetProgress();
                     setImportStatus('Đã đặt lại tiến độ về mặc định.');
                   }
@@ -296,6 +331,7 @@ export const AppLayout: React.FC = () => {
           </div>
         </div>
       )}
+
       <AuthModal open={showAuthModal} onClose={() => setShowAuthModal(false)} />
     </div>
   );

@@ -1,11 +1,22 @@
-import React, { useMemo, useState } from 'react';
-import { Bookmark, CheckCircle2, Pencil, Search, Volume2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import {
+  Bookmark,
+  BookOpen,
+  CheckCircle2,
+  Keyboard,
+  ListChecks,
+  Pencil,
+  Search,
+  Volume2,
+} from 'lucide-react';
 import { ALL_LESSONS, ALL_VOCABULARY } from '../data/curriculumIndex';
 import { POS_LABELS } from '../data/foundationData';
 import { PartOfSpeechCode, VocabItem } from '../types/curriculum';
 import { useLearning } from '../context/LearningContext';
 import { TonePinyin } from '../components/TonePinyin';
 import { MizigeCanvasModal } from '../components/MizigeCanvasModal';
+import { VocabPracticeArena } from '../components/VocabPracticeArena';
 import { speakChinese } from '../utils/speech';
 
 function normalizeSearch(s: string): string {
@@ -17,12 +28,36 @@ function normalizeSearch(s: string): string {
 }
 
 export const VocabularyVaultPage: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const modeParam = searchParams.get('mode');
+
   const { state, toggleWordMasteredQuick, toggleWordBookmark } = useLearning();
+  const [viewMode, setViewMode] = useState<'browse' | 'quiz' | 'typing'>(
+    modeParam === 'quiz' ? 'quiz' : modeParam === 'typing' ? 'typing' : 'browse'
+  );
   const [query, setQuery] = useState('');
   const [lessonFilter, setLessonFilter] = useState<number | 'all'>('all');
   const [posFilter, setPosFilter] = useState<PartOfSpeechCode | 'all'>('all');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'new' | 'learning' | 'mastered' | 'bookmarked' | 'extra'>('all');
+  const [statusFilter, setStatusFilter] = useState<
+    'all' | 'new' | 'learning' | 'mastered' | 'bookmarked' | 'extra'
+  >('all');
   const [inspectWord, setInspectWord] = useState<VocabItem | null>(null);
+
+  useEffect(() => {
+    if (modeParam === 'quiz' || modeParam === 'typing') {
+      setViewMode(modeParam);
+    }
+  }, [modeParam]);
+
+  const switchMode = (next: 'browse' | 'quiz' | 'typing') => {
+    setViewMode(next);
+    if (next === 'browse') {
+      searchParams.delete('mode');
+      setSearchParams(searchParams, { replace: true });
+    } else {
+      setSearchParams({ mode: next }, { replace: true });
+    }
+  };
 
   const availablePos = useMemo(() => {
     const set = new Set<PartOfSpeechCode>();
@@ -59,34 +94,69 @@ export const VocabularyVaultPage: React.FC = () => {
     });
   }, [query, lessonFilter, posFilter, statusFilter, state.words]);
 
-  const masteredTotal = ALL_VOCABULARY.filter((w) => state.words[w.id]?.status === 'mastered').length;
+  const masteredTotal = ALL_VOCABULARY.filter(
+    (w) => state.words[w.id]?.status === 'mastered'
+  ).length;
 
   return (
     <div className="page-container">
       {/* Header */}
-      <div style={{ marginBottom: '22px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-          <span className="seal-stamp">TỪ ĐIỂN GIÁO TRÌNH · 词语表</span>
-          <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600 }}>
-            Đã thuộc {masteredTotal} / {ALL_VOCABULARY.length} mục từ
-          </span>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-end',
+          flexWrap: 'wrap',
+          gap: '16px',
+          marginBottom: '20px',
+        }}
+      >
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
+            <span className="seal-stamp">TỪ ĐIỂN & LUYỆN TỪ · 词语表</span>
+            <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600 }}>
+              Đã thuộc {masteredTotal} / {ALL_VOCABULARY.length} mục từ
+            </span>
+          </div>
+          <h1 className="font-display" style={{ margin: '0 0 4px', fontSize: '30px' }}>
+            Kho Từ Vựng, Trắc Nghiệm & Gõ Chữ
+          </h1>
+          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '14px' }}>
+            Lọc nhóm từ theo bài học hoặc trạng thái bên dưới, sau đó chuyển ngay sang chế độ Trắc nghiệm hoặc Gõ chữ Hán / Pinyin.
+          </p>
         </div>
-        <h1 className="font-display" style={{ margin: '0 0 6px', fontSize: '30px' }}>
-          Kho Từ Vựng & Bút Thuận New HSK 1 Toàn Tập
-        </h1>
-        <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '14.5px' }}>
-          Tra cứu tức thì bằng chữ Hán, Pinyin không dấu (ví dụ: <code>nihao</code>, <code>xuesheng</code>), âm Hán-Việt hoặc nghĩa tiếng Việt. Nhấn vào ô chữ Mễ tự cách bất kỳ để xem thứ tự nét viết & tập viết.
-        </p>
+
+        {/* 3 View Mode Switcher */}
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            className={`btn ${viewMode === 'browse' ? 'btn-primary' : 'btn-outline'}`}
+            onClick={() => switchMode('browse')}
+          >
+            <BookOpen size={15} /> Tra cứu thẻ từ
+          </button>
+          <button
+            className={`btn ${viewMode === 'quiz' ? 'btn-primary' : 'btn-outline'}`}
+            onClick={() => switchMode('quiz')}
+          >
+            <ListChecks size={15} /> Trắc nghiệm ({filteredWords.length})
+          </button>
+          <button
+            className={`btn ${viewMode === 'typing' ? 'btn-primary' : 'btn-outline'}`}
+            onClick={() => switchMode('typing')}
+          >
+            <Keyboard size={15} /> Luyện gõ chữ ({filteredWords.length})
+          </button>
+        </div>
       </div>
 
       {/* Filter Bar */}
       <div
         className="editorial-card"
         style={{
-          padding: '16px 20px',
+          padding: '15px 18px',
           marginBottom: '20px',
           display: 'grid',
-          gridTemplateColumns: 'minmax(240px, 1.5fr) repeat(3, minmax(150px, 1fr))',
+          gridTemplateColumns: 'minmax(220px, 1.4fr) repeat(3, minmax(145px, 1fr))',
           gap: '12px',
           alignItems: 'center',
         }}
@@ -109,7 +179,9 @@ export const VocabularyVaultPage: React.FC = () => {
         <select
           className="select-filter"
           value={lessonFilter}
-          onChange={(e) => setLessonFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+          onChange={(e) =>
+            setLessonFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))
+          }
         >
           <option value="all">Tất cả 15 bài học</option>
           {ALL_LESSONS.map((l) => (
@@ -146,134 +218,192 @@ export const VocabularyVaultPage: React.FC = () => {
         </select>
       </div>
 
-      <div style={{ marginBottom: '12px', fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600 }}>
-        Hiển thị {filteredWords.length} từ vựng phù hợp
-      </div>
+      {viewMode !== 'browse' ? (
+        <VocabPracticeArena
+          words={filteredWords}
+          initialMode={viewMode === 'typing' ? 'typing' : 'quiz'}
+          scopeLabel={
+            lessonFilter === 'all'
+              ? 'Danh sách từ đang lọc'
+              : `Bài ${String(lessonFilter).padStart(2, '0')}`
+          }
+        />
+      ) : (
+        <>
+          <div
+            style={{
+              marginBottom: '12px',
+              fontSize: '13px',
+              color: 'var(--text-muted)',
+              fontWeight: 600,
+            }}
+          >
+            Hiển thị {filteredWords.length} từ vựng phù hợp (Nhấn vào ô chữ để xem bút thuận & tập viết)
+          </div>
 
-      {/* Vocabulary Cards Grid */}
-      <div className="grid-3">
-        {filteredWords.map((word) => {
-          const wp = state.words[word.id];
-          const mastered = wp?.status === 'mastered';
-          const bookmarked = wp?.bookmarked ?? false;
+          <div className="grid-3">
+            {filteredWords.map((word) => {
+              const wp = state.words[word.id];
+              const mastered = wp?.status === 'mastered';
+              const bookmarked = wp?.bookmarked ?? false;
 
-          return (
-            <div
-              key={word.id}
-              className="editorial-card editorial-card-hover"
-              style={{
-                padding: '16px 18px',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                gap: '10px',
-                borderTop: mastered
-                  ? '3px solid var(--jade)'
-                  : bookmarked
-                  ? '3px solid var(--amber)'
-                  : '3px solid transparent',
-              }}
-            >
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' }}>
-                  <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                    <button
-                      onClick={() => setInspectWord(word)}
-                      className="mizige-box hanzi-serif"
+              return (
+                <div
+                  key={word.id}
+                  className="editorial-card editorial-card-hover"
+                  style={{
+                    padding: '16px 18px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    borderTop: mastered
+                      ? '3px solid var(--jade)'
+                      : bookmarked
+                      ? '3px solid var(--amber)'
+                      : '3px solid transparent',
+                  }}
+                >
+                  <div>
+                    <div
                       style={{
-                        minWidth: word.hanzi.length > 2 ? '82px' : '60px',
-                        height: '60px',
-                        padding: '0 8px',
-                        fontSize: word.hanzi.length > 3 ? '18px' : word.hanzi.length > 2 ? '21px' : '27px',
-                        cursor: 'pointer',
-                        color: 'var(--text-ink)',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'flex-start',
+                        gap: '10px',
                       }}
                     >
-                      {word.hanzi}
-                    </button>
+                      <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                        <button
+                          onClick={() => setInspectWord(word)}
+                          className="mizige-box hanzi-serif"
+                          style={{
+                            minWidth: word.hanzi.length > 2 ? '82px' : '60px',
+                            height: '60px',
+                            padding: '0 8px',
+                            fontSize:
+                              word.hanzi.length > 3
+                                ? '18px'
+                                : word.hanzi.length > 2
+                                ? '21px'
+                                : '27px',
+                            cursor: 'pointer',
+                            color: 'var(--text-ink)',
+                          }}
+                        >
+                          {word.hanzi}
+                        </button>
 
-                    <div>
-                      <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--cinnabar)' }}>
-                          Bài {word.lessonId}
-                        </span>
-                        <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>· {word.pos}</span>
-                        {word.isExtra && (
-                          <span style={{ fontSize: '11px', color: 'var(--amber)', fontWeight: 700 }}>★</span>
-                        )}
+                        <div>
+                          <div
+                            style={{
+                              display: 'flex',
+                              gap: '6px',
+                              alignItems: 'center',
+                              flexWrap: 'wrap',
+                            }}
+                          >
+                            <span
+                              style={{
+                                fontSize: '11px',
+                                fontWeight: 700,
+                                color: 'var(--cinnabar)',
+                              }}
+                            >
+                              Bài {word.lessonId}
+                            </span>
+                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                              · {word.pos}
+                            </span>
+                            {word.isExtra && (
+                              <span
+                                style={{
+                                  fontSize: '11px',
+                                  color: 'var(--amber)',
+                                  fontWeight: 700,
+                                }}
+                              >
+                                ★
+                              </span>
+                            )}
+                          </div>
+                          <TonePinyin pinyin={word.pinyin} tones={word.tones} size={15} />
+                          <div style={{ fontWeight: 600, fontSize: '14.5px', marginTop: '2px' }}>
+                            {word.meaningVi}
+                          </div>
+                        </div>
                       </div>
-                      <TonePinyin pinyin={word.pinyin} tones={word.tones} size={15} />
-                      <div style={{ fontWeight: 600, fontSize: '14.5px', marginTop: '2px' }}>
-                        {word.meaningVi}
-                      </div>
+
+                      <button
+                        className="btn btn-ghost btn-sm"
+                        style={{ padding: '5px' }}
+                        onClick={() => speakChinese(word.hanzi)}
+                        title="Nghe phát âm"
+                      >
+                        <Volume2 size={15} />
+                      </button>
+                    </div>
+
+                    <div
+                      style={{
+                        marginTop: '10px',
+                        padding: '7px 10px',
+                        borderRadius: '6px',
+                        background: 'var(--bg-paper)',
+                        fontSize: '12.5px',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      <span
+                        className="hanzi-sans"
+                        style={{ fontWeight: 600, color: 'var(--text-ink)' }}
+                      >
+                        {word.example.hanzi}
+                      </span>{' '}
+                      — {word.example.meaningVi}
                     </div>
                   </div>
 
-                  <button
-                    className="btn btn-ghost btn-sm"
-                    style={{ padding: '5px' }}
-                    onClick={() => speakChinese(word.hanzi)}
-                    title="Nghe phát âm"
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      paddingTop: '8px',
+                      borderTop: '1px solid var(--border-light)',
+                    }}
                   >
-                    <Volume2 size={15} />
-                  </button>
-                </div>
+                    <button
+                      className="btn btn-ghost btn-sm"
+                      style={{ paddingLeft: 0, fontSize: '12px', color: 'var(--cinnabar)' }}
+                      onClick={() => setInspectWord(word)}
+                    >
+                      <Pencil size={13} /> Bút thuận & Chi tiết
+                    </button>
 
-                <div
-                  style={{
-                    marginTop: '10px',
-                    padding: '7px 10px',
-                    borderRadius: '6px',
-                    background: 'var(--bg-paper)',
-                    fontSize: '12.5px',
-                    color: 'var(--text-secondary)',
-                  }}
-                >
-                  <span className="hanzi-sans" style={{ fontWeight: 600, color: 'var(--text-ink)' }}>
-                    {word.example.hanzi}
-                  </span>{' '}
-                  — {word.example.meaningVi}
+                    <div style={{ display: 'flex', gap: '5px' }}>
+                      <button
+                        className={`btn btn-sm ${bookmarked ? 'btn-primary' : 'btn-outline'}`}
+                        style={{ padding: '4px 8px' }}
+                        onClick={() => toggleWordBookmark(word.id)}
+                      >
+                        <Bookmark size={12} />
+                      </button>
+                      <button
+                        className={`btn btn-sm ${mastered ? 'btn-jade' : 'btn-outline'}`}
+                        style={{ padding: '4px 8px' }}
+                        onClick={() => toggleWordMasteredQuick(word.id)}
+                      >
+                        <CheckCircle2 size={12} />
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              </div>
-
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  paddingTop: '8px',
-                  borderTop: '1px solid var(--border-light)',
-                }}
-              >
-                <button
-                  className="btn btn-ghost btn-sm"
-                  style={{ paddingLeft: 0, fontSize: '12px', color: 'var(--cinnabar)' }}
-                  onClick={() => setInspectWord(word)}
-                >
-                  <Pencil size={13} /> Bút thuận & Chi tiết
-                </button>
-
-                <div style={{ display: 'flex', gap: '5px' }}>
-                  <button
-                    className={`btn btn-sm ${bookmarked ? 'btn-primary' : 'btn-outline'}`}
-                    style={{ padding: '4px 8px' }}
-                    onClick={() => toggleWordBookmark(word.id)}
-                  >
-                    <Bookmark size={12} />
-                  </button>
-                  <button
-                    className={`btn btn-sm ${mastered ? 'btn-jade' : 'btn-outline'}`}
-                    style={{ padding: '4px 8px' }}
-                    onClick={() => toggleWordMasteredQuick(word.id)}
-                  >
-                    <CheckCircle2 size={12} />
-                  </button>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+              );
+            })}
+          </div>
+        </>
+      )}
 
       <MizigeCanvasModal word={inspectWord} onClose={() => setInspectWord(null)} />
     </div>

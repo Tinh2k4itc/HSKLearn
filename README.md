@@ -2,9 +2,12 @@
 
 Website học tập và ôn luyện toàn diện được xây dựng bám sát 100% **Giáo trình New HSK 1 (新HSK教程 1 — Khung chuẩn HSK 3.0)** với 5 chặng, 15 bài học chuyên sâu.
 
-## Tính năng nổi bật
+## Kiến trúc đa giáo trình & Tính năng nổi bật
 
-- **Lộ trình 5 Chặng · 15 Bài học chi tiết (`/`)**: Thống kê tiến độ làm chủ từ vựng, ngữ pháp, chuỗi ngày học liên tiếp và nhắc lịch ôn tập ngắt quãng.
+- **Landing Page chuẩn Production (`/`)**: Giới thiệu phương pháp học sâu 5 bước, trải nghiệm nhanh thẻ từ Mễ tự cách và kệ sách giáo trình từ Sơ cấp đến Chuyên đề.
+- **Dashboard Người học tinh gọn (`/dashboard`)**: Tập trung vào *Bài học tiếp theo hôm nay*, *Thẻ SRS đến hạn* và **Tủ sách Giáo trình** — đóng gói trọn bộ **Giáo trình New HSK 1** thành một đầu sách độc lập, sẵn sàng mở rộng thêm New HSK 2, New HSK 3 và các bộ giáo trình PDF khác.
+- **Mục lục cuốn sách theo chặng (`/courses/new-hsk-1`)**: Giao diện mục lục 5 chặng có thể đóng/mở gọn gàng, không gây rối mắt cho người học.
+- **Trắc nghiệm Từ vựng 3 chiều & Luyện gõ Chữ Hán / Pinyin**: Tích hợp trực tiếp trong Bước 2 của từng bài học, Kho Từ vựng (`/vocabulary`) và Trung tâm Ôn luyện (`/practice`) — hỗ trợ gõ chữ Hán (IME), gõ Pinyin (kèm thanh chọn dấu nguyên âm `ā á ǎ à...` hoặc số `ni3 hao3`) và nghe gõ chính tả.
 - **Phòng học chuyên sâu 5 bước cho từng bài (`/lesson/:lessonId`)**:
   1. **Mục tiêu & Khởi động**: Bài vè luyện thanh điệu (`跟读绕口令`), khởi động từ mới (`热身`) & hoạt động giao tiếp (`课堂活动`).
   2. **Từ vựng Mễ tự cách (`米字格`)**: Hơn 310+ từ mới & danh từ riêng với phát âm `zh-CN` 2 tốc độ (`1.0x` / `0.65x`), mã màu 4 thanh điệu Pinyin, âm Hán-Việt, mẹo nhớ chiết tự, cụm từ ghép, **thứ tự nét viết động (`hanzi-writer`)** & **bảng tập viết chữ Hán trực tiếp**.

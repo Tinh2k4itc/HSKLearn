@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Clock,
   Headphones,
+  Keyboard,
   Layers,
   RotateCcw,
   Shuffle,
@@ -19,9 +20,10 @@ import { LessonExercise, VocabItem } from '../types/curriculum';
 import { SrsRating, useLearning } from '../context/LearningContext';
 import { TonePinyin } from '../components/TonePinyin';
 import { ExerciseRunner } from '../components/ExerciseRunner';
+import { VocabPracticeArena } from '../components/VocabPracticeArena';
 import { speakChinese } from '../utils/speech';
 
-type PracticeMode = 'srs' | 'listening' | 'sentence' | 'mock-exam';
+type PracticeMode = 'srs' | 'vocab-quiz-typing' | 'listening' | 'sentence' | 'mock-exam';
 
 function shuffleArray<T>(arr: T[]): T[] {
   const copy = [...arr];
@@ -48,6 +50,9 @@ export const PracticeHubPage: React.FC = () => {
   const [sessionReviewed, setSessionReviewed] = useState(0);
 
   // Listening Mode Controls
+  const [vocabPracticeLesson, setVocabPracticeLesson] = useState<number | 'all'>(
+    initialLessonParam ? Number(initialLessonParam) : 'all'
+  );
   const [listenLesson, setListenLesson] = useState<number | 'all'>('all');
   const [listenRound, setListenRound] = useState(0);
   const [listenChosenId, setListenChosenId] = useState<string | null>(null);
@@ -192,19 +197,25 @@ export const PracticeHubPage: React.FC = () => {
           className={`btn ${mode === 'srs' ? 'btn-primary' : 'btn-outline'}`}
           onClick={() => setMode('srs')}
         >
-          <Sparkles size={15} /> 1. Flashcard SRS Thông Minh
+          <Sparkles size={15} /> 1. Flashcard SRS
+        </button>
+        <button
+          className={`btn ${mode === 'vocab-quiz-typing' ? 'btn-primary' : 'btn-outline'}`}
+          onClick={() => setMode('vocab-quiz-typing')}
+        >
+          <Keyboard size={15} /> 2. Trắc nghiệm & Gõ chữ Từ vựng
         </button>
         <button
           className={`btn ${mode === 'listening' ? 'btn-primary' : 'btn-outline'}`}
           onClick={() => setMode('listening')}
         >
-          <Headphones size={15} /> 2. Luyện Nghe Phản Xạ Âm - Chữ
+          <Headphones size={15} /> 3. Luyện Nghe Âm - Chữ
         </button>
         <button
           className={`btn ${mode === 'sentence' ? 'btn-primary' : 'btn-outline'}`}
           onClick={() => setMode('sentence')}
         >
-          <Layers size={15} /> 3. Sắp Xếp Câu Chuẩn Ngữ Pháp
+          <Layers size={15} /> 4. Ghép Câu Ngữ Pháp
         </button>
         <button
           className={`btn ${mode === 'mock-exam' ? 'btn-primary' : 'btn-outline'}`}
@@ -215,9 +226,64 @@ export const PracticeHubPage: React.FC = () => {
             setExamFinalPct(null);
           }}
         >
-          <Award size={15} /> 4. Thi Thử Đánh Giá (15 Câu · 15 Phút)
+          <Award size={15} /> 5. Thi Thử Bấm Giờ
         </button>
       </div>
+
+      {/* MODE: VOCAB MULTIPLE-CHOICE & TYPING */}
+      {mode === 'vocab-quiz-typing' && (
+        <div>
+          <div
+            className="editorial-card"
+            style={{
+              padding: '14px 20px',
+              marginBottom: '16px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '10px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <span style={{ fontWeight: 700, fontSize: '13.5px' }}>Chọn phạm vi từ vựng:</span>
+              <select
+                className="select-filter"
+                value={vocabPracticeLesson}
+                onChange={(e) =>
+                  setVocabPracticeLesson(
+                    e.target.value === 'all' ? 'all' : Number(e.target.value)
+                  )
+                }
+              >
+                <option value="all">Toàn bộ {ALL_VOCABULARY.length} từ New HSK 1</option>
+                {ALL_LESSONS.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    Riêng Bài {String(l.id).padStart(2, '0')}: {l.titleZh} ({l.vocabulary.length} từ)
+                  </option>
+                ))}
+              </select>
+            </div>
+            <span style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
+              Hỗ trợ cả Trắc nghiệm 3 chiều lẫn Gõ chữ Hán (IME) / Gõ Pinyin / Nghe chính tả
+            </span>
+          </div>
+
+          <VocabPracticeArena
+            words={
+              vocabPracticeLesson === 'all'
+                ? ALL_VOCABULARY
+                : ALL_VOCABULARY.filter((w) => w.lessonId === vocabPracticeLesson)
+            }
+            initialMode="quiz"
+            scopeLabel={
+              vocabPracticeLesson === 'all'
+                ? 'Toàn bộ sách New HSK 1'
+                : `Bài ${String(vocabPracticeLesson).padStart(2, '0')}`
+            }
+          />
+        </div>
+      )}
 
       {/* MODE 1: SRS FLASHCARDS */}
       {mode === 'srs' && (
