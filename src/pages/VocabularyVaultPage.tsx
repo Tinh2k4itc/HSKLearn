@@ -222,6 +222,7 @@ export const VocabularyVaultPage: React.FC = () => {
         <VocabPracticeArena
           words={filteredWords}
           initialMode={viewMode === 'typing' ? 'typing' : 'quiz'}
+          deckKey={`vault-${lessonFilter}-${posFilter}-${statusFilter}-${query.trim()}`}
           scopeLabel={
             lessonFilter === 'all'
               ? 'Danh sách từ đang lọc'

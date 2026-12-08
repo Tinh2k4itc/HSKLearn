@@ -187,13 +187,16 @@ export const LearningProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const initialHydratedUserRef = useRef<string | null>(null);
   const debounceTimerRef = useRef<number | null>(null);
 
-  // Persist locally
+  // Persist locally off the synchronous click frame so animations remain 60fps
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore quota errors
-    }
+    const t = window.setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {
+        // Ignore quota errors
+      }
+    }, 120);
+    return () => window.clearTimeout(t);
   }, [state]);
 
   // Hydrate & merge when user signs in

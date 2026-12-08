@@ -69,31 +69,35 @@ export function speakChinese(
     return;
   }
 
-  stopChineseSpeech();
-
   const cleaned = text.replace(/★/g, '').trim();
   if (!cleaned) {
     options?.onEnd?.();
     return;
   }
 
-  const utterance = new SpeechSynthesisUtterance(cleaned);
-  utterance.lang = 'zh-CN';
-  const voice = pickBestChineseVoice();
-  if (voice) {
-    utterance.voice = voice;
-  }
-  utterance.rate = options?.rate ?? 0.92;
-  utterance.pitch = 1.0;
+  // Defer Web Speech synthesis off the synchronous click/paint frame to prevent UI jank on Windows browsers
+  window.requestAnimationFrame(() => {
+    window.setTimeout(() => {
+      stopChineseSpeech();
+      const utterance = new SpeechSynthesisUtterance(cleaned);
+      utterance.lang = 'zh-CN';
+      const voice = pickBestChineseVoice();
+      if (voice) {
+        utterance.voice = voice;
+      }
+      utterance.rate = options?.rate ?? 0.92;
+      utterance.pitch = 1.0;
 
-  utterance.onend = () => {
-    options?.onEnd?.();
-  };
-  utterance.onerror = () => {
-    options?.onEnd?.();
-  };
+      utterance.onend = () => {
+        options?.onEnd?.();
+      };
+      utterance.onerror = () => {
+        options?.onEnd?.();
+      };
 
-  window.speechSynthesis.speak(utterance);
+      window.speechSynthesis.speak(utterance);
+    }, 12);
+  });
 }
 
 export function speakDialogueSequence(

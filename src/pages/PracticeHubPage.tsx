@@ -276,6 +276,7 @@ export const PracticeHubPage: React.FC = () => {
                 : ALL_VOCABULARY.filter((w) => w.lessonId === vocabPracticeLesson)
             }
             initialMode="quiz"
+            deckKey={`practice-${vocabPracticeLesson}`}
             scopeLabel={
               vocabPracticeLesson === 'all'
                 ? 'Toàn bộ sách New HSK 1'

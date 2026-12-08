@@ -659,6 +659,7 @@ export const LessonStudioPage: React.FC = () => {
                 <VocabPracticeArena
                   words={filteredVocab}
                   initialMode={vocabSubView === 'typing' ? 'typing' : 'quiz'}
+                  deckKey={`lesson-${lesson.id}-filter-${vocabFilter}`}
                   scopeLabel={`Bài ${lesson.id}: ${lesson.titleVi}`}
                 />
               ) : (
